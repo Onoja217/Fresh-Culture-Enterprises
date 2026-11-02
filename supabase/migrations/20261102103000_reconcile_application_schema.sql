@@ -21,7 +21,7 @@ as $$
       from public.admin_users
       where user_id = (select auth.uid())
     );
-$;
+$$;
 
 revoke all on function private.is_admin() from public, anon;
 grant execute on function private.is_admin() to authenticated;
