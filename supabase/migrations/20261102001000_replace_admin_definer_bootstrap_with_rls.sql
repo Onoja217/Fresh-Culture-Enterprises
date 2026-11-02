@@ -9,5 +9,5 @@ for insert
 to authenticated
 with check (
   (select auth.uid()) = user_id
-  and lower(coalesce((select auth.jwt() ->> 'email'), '')) = 'freshcultureenterprises@gmail.com'
+  and lower(coalesce(((select auth.jwt()) ->> 'email'), '')) = 'freshcultureenterprises@gmail.com'
 );
