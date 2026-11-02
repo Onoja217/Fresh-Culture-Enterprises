@@ -1,0 +1,4 @@
+-- Historical migration placeholder.
+-- The original SECURITY DEFINER bootstrap was removed by the immediately
+-- following migration. Keep this version in the repository to match the
+-- deployed Supabase migration history; do not reintroduce that function.
