@@ -1,56 +1,45 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
-import { GOOGLE_MAP_EMBED_PREFIX, mailLink, telLink, whatsappLink } from "../../lib/contact";
+import { DEFAULT_CONTACT_DETAILS, GOOGLE_MAP_EMBED_PREFIX, mailLink, telLink, whatsappLink } from "../../lib/contact";
 
 export default function ContactDetails() {
   const { settings } = useSiteSettings();
-  const hasAny = Boolean(settings.address || settings.phone || settings.email || settings.whatsapp);
+  const phone = settings.phone || DEFAULT_CONTACT_DETAILS.phone;
+  const email = settings.email || DEFAULT_CONTACT_DETAILS.email;
+  const whatsapp = settings.whatsapp || DEFAULT_CONTACT_DETAILS.whatsapp;
   const mapSrc = settings.map_url?.startsWith(GOOGLE_MAP_EMBED_PREFIX) ? settings.map_url : null;
 
   return (
     <div className="space-y-8">
-      {hasAny ? (
-        <ul className="space-y-6">
-          {settings.phone && (
-            <ContactItem icon={Phone} label="Telephone">
-              <a href={telLink(settings.phone)} className="text-lg font-semibold text-primary-700 transition-colors hover:text-secondary-600">
-                {settings.phone}
-              </a>
-            </ContactItem>
-          )}
-          {settings.email && (
-            <ContactItem icon={Mail} label="Email">
-              <a href={mailLink(settings.email)} className="break-all font-semibold text-primary-700 transition-colors hover:text-secondary-600">
-                {settings.email}
-              </a>
-            </ContactItem>
-          )}
-          {settings.whatsapp && (
-            <ContactItem icon={MessageCircle} label="WhatsApp">
-              <a
-                href={whatsappLink(settings.whatsapp)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-primary-700 transition-colors hover:text-secondary-600"
-              >
-                Start a WhatsApp chat
-              </a>
-            </ContactItem>
-          )}
-          {settings.address && (
-            <ContactItem icon={MapPin} label="Office address">
-              <p className="text-neutral-700">{settings.address}</p>
-            </ContactItem>
-          )}
-        </ul>
-      ) : (
-        <p className="flex gap-3 rounded-xl bg-neutral-50 p-5 text-sm leading-relaxed text-neutral-600">
-          <Clock className="mt-0.5 h-5 w-5 shrink-0 text-primary-700" aria-hidden="true" />
-          Our direct contact details will appear here. In the meantime, send us a message using the form and we will get back to you.
-        </p>
-      )}
+      <ul className="space-y-6">
+        <ContactItem icon={Phone} label="Telephone">
+          <a href={telLink(phone)} className="text-lg font-semibold text-primary-700 transition-colors hover:text-secondary-600">
+            {phone}
+          </a>
+        </ContactItem>
+        <ContactItem icon={Mail} label="Email">
+          <a href={mailLink(email)} className="break-all font-semibold text-primary-700 transition-colors hover:text-secondary-600">
+            {email}
+          </a>
+        </ContactItem>
+        <ContactItem icon={MessageCircle} label="WhatsApp">
+          <a
+            href={whatsappLink(whatsapp)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-primary-700 transition-colors hover:text-secondary-600"
+          >
+            Start a WhatsApp chat
+          </a>
+        </ContactItem>
+        {settings.address && (
+          <ContactItem icon={MapPin} label="Office address">
+            <p className="text-neutral-700">{settings.address}</p>
+          </ContactItem>
+        )}
+      </ul>
 
       {mapSrc && (
         <iframe
