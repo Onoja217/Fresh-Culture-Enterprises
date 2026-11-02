@@ -13,7 +13,8 @@ import {
   FileText,
 } from "lucide-react";
 
-export const SITE_URL = "https://www.freshculture.example";
+const configuredSiteUrl = import.meta.env.VITE_SITE_URL?.trim();
+export const SITE_URL = (configuredSiteUrl || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "");
 export const COMPANY_NAME = "Fresh Culture Enterprises";
 
 export const NAV_LINKS = [
