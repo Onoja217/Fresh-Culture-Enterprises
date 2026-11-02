@@ -26,11 +26,11 @@ create table if not exists public.enquiries (
   full_name text not null check (char_length(full_name) between 2 and 120),
   email text not null check (
     char_length(email) between 5 and 254
-    and email ~* '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'
+    and email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'
   ),
   phone text not null check (
     char_length(phone) between 6 and 30
-    and phone ~ '^[0-9+()\\-\\s]+$'
+    and phone ~ '^[0-9+()\-\s]+$'
   ),
   service_slug text check (
     service_slug is null
