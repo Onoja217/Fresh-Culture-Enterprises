@@ -30,11 +30,11 @@ then
 fi
 
 # The single approved identity can claim its own row and use staff-only policies.
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<SQL
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 set role authenticated;
-set request.jwt.claim.sub = '$ADMIN_ID';
-set request.jwt.claims = '{"sub":"$ADMIN_ID","email":"freshcultureenterprises@gmail.com"}';
-insert into public.admin_users (user_id) values ('$ADMIN_ID');
+set request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001","email":"freshcultureenterprises@gmail.com"}';
+insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000000001');
 select auth.uid() as current_user_id,
        (select count(*) from public.admin_users) as visible_admin_rows,
        private.is_admin() as is_admin;
