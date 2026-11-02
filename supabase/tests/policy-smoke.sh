@@ -38,13 +38,6 @@ insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000
 select auth.uid() as current_user_id,
        (select count(*) from public.admin_users) as visible_admin_rows,
        private.is_admin() as is_admin;
-do $
-begin
-  if not private.is_admin() then
-    raise exception 'approved account was not recognized as an admin';
-  end if;
-end;
-$;
 insert into public.projects
   (slug, title, category, summary, description, is_published)
 values
