@@ -38,7 +38,13 @@ insert into public.admin_users (user_id) values ('$ADMIN_ID');
 select auth.uid() as current_user_id,
        (select count(*) from public.admin_users) as visible_admin_rows,
        private.is_admin() as is_admin;
-select case when private.is_admin() then 1 else 1 / 0 end;
+do $
+begin
+  if not private.is_admin() then
+    raise exception 'approved account was not recognized as an admin';
+  end if;
+end;
+$;
 insert into public.projects
   (slug, title, category, summary, description, is_published)
 values
