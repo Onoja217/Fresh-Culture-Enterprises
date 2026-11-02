@@ -39,7 +39,7 @@ The older repository migrations describe a separate initial schema and an older 
 - `20261102103000_reconcile_application_schema.sql` adds the application tables, least-privilege grants, allowlist-backed policies, rate-limit trigger, and Storage buckets/policies.
 - The migration uses the existing `admin_users` table and a narrowly scoped `SECURITY DEFINER` membership helper in a non-exposed `private` schema to avoid RLS recursion. The enquiry rate-limit trigger helper is also isolated in `private`, has no API execute grants, and serializes submissions by normalized email to prevent concurrent requests bypassing the hourly limit. It does not add or replace admin membership rules.
 
-Do not apply the new migration to production until it has been run successfully against an isolated Supabase development branch and its schema, policy, grants, and Storage checks have passed. Keep production data and migration history intact.
+Do not apply the new migration to production until its PostgreSQL migration/RLS smoke tests pass and its behavior has been reviewed against an isolated Supabase environment. The repository CI test uses a disposable PostgreSQL service with minimal Auth/Storage-compatible schemas; it validates SQL execution and core policy behavior, but it does not emulate GoTrue, PostgREST, the Storage HTTP API, or Dashboard Auth settings. Keep production data and migration history intact.
 
 ## Authentication gates
 
@@ -64,7 +64,7 @@ Do not apply the new migration to production until it has been run successfully 
 ## Current repository safeguards
 
 - GitHub Actions runs `npm ci`, `npm run typecheck`, and `npm run build` for pull requests to `main` and pushes to `main`.
-- SQL migrations are source definitions; live behaviour must be tested against an isolated database and then verified after any approved production release.
+- SQL migrations are source definitions; GitHub Actions runs them against a disposable PostgreSQL test database and checks core RLS/Storage policy behavior. Full Supabase Auth, PostgREST, Storage API, and browser flows still require separate validation.
 - No customer testimonials or completed projects are fabricated in seed data.
 
 ## Deployment boundary
