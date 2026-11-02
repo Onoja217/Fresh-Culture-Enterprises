@@ -3,22 +3,28 @@
 -- It intentionally preserves the deployed admin_users table and its self-claim
 -- policy, and adds only the application tables and storage buckets used by src/.
 
-create or replace function public.is_admin()
+-- Keep privileged helpers outside the exposed public schema.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function private.is_admin()
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.admin_users
-    where user_id = (select auth.uid())
-  );
-$$;
+as $
+  select (select auth.uid()) is not null
+    and exists (
+      select 1
+      from public.admin_users
+      where user_id = (select auth.uid())
+    );
+$;
 
-revoke all on function public.is_admin() from public, anon;
-grant execute on function public.is_admin() to authenticated;
+revoke all on function private.is_admin() from public, anon;
+grant execute on function private.is_admin() to authenticated;
 
 create table if not exists public.enquiries (
   id uuid primary key default gen_random_uuid(),
@@ -70,25 +76,25 @@ create policy public_submit_enquiry
 drop policy if exists staff_read_enquiries on public.enquiries;
 create policy staff_read_enquiries
   on public.enquiries for select to authenticated
-  using ((select public.is_admin()));
+  using ((select private.is_admin()));
 
 drop policy if exists staff_update_enquiries on public.enquiries;
 create policy staff_update_enquiries
   on public.enquiries for update to authenticated
-  using ((select public.is_admin()))
-  with check ((select public.is_admin()));
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 drop policy if exists staff_delete_enquiries on public.enquiries;
 create policy staff_delete_enquiries
   on public.enquiries for delete to authenticated
-  using ((select public.is_admin()));
+  using ((select private.is_admin()));
 
-create or replace function public.enforce_enquiry_rate_limit()
+create or replace function private.enforce_enquiry_rate_limit()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
 begin
   if (
     select count(*)
@@ -103,11 +109,11 @@ begin
 end;
 $$;
 
-revoke all on function public.enforce_enquiry_rate_limit() from public, anon, authenticated;
+revoke all on function private.enforce_enquiry_rate_limit() from public, anon, authenticated;
 drop trigger if exists enquiries_rate_limit on public.enquiries;
 create trigger enquiries_rate_limit
   before insert on public.enquiries
-  for each row execute function public.enforce_enquiry_rate_limit();
+  for each row execute function private.enforce_enquiry_rate_limit();
 
 create table if not exists public.projects (
   id uuid primary key default gen_random_uuid(),
@@ -146,23 +152,23 @@ create policy public_read_published_projects
 drop policy if exists staff_read_all_projects on public.projects;
 create policy staff_read_all_projects
   on public.projects for select to authenticated
-  using ((select public.is_admin()));
+  using ((select private.is_admin()));
 
 drop policy if exists staff_insert_projects on public.projects;
 create policy staff_insert_projects
   on public.projects for insert to authenticated
-  with check ((select public.is_admin()));
+  with check ((select private.is_admin()));
 
 drop policy if exists staff_update_projects on public.projects;
 create policy staff_update_projects
   on public.projects for update to authenticated
-  using ((select public.is_admin()))
-  with check ((select public.is_admin()));
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 drop policy if exists staff_delete_projects on public.projects;
 create policy staff_delete_projects
   on public.projects for delete to authenticated
-  using ((select public.is_admin()));
+  using ((select private.is_admin()));
 
 create table if not exists public.testimonials (
   id uuid primary key default gen_random_uuid(),
@@ -191,23 +197,23 @@ create policy public_read_published_testimonials
 drop policy if exists staff_read_all_testimonials on public.testimonials;
 create policy staff_read_all_testimonials
   on public.testimonials for select to authenticated
-  using ((select public.is_admin()));
+  using ((select private.is_admin()));
 
 drop policy if exists staff_insert_testimonials on public.testimonials;
 create policy staff_insert_testimonials
   on public.testimonials for insert to authenticated
-  with check ((select public.is_admin()));
+  with check ((select private.is_admin()));
 
 drop policy if exists staff_update_testimonials on public.testimonials;
 create policy staff_update_testimonials
   on public.testimonials for update to authenticated
-  using ((select public.is_admin()))
-  with check ((select public.is_admin()));
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 drop policy if exists staff_delete_testimonials on public.testimonials;
 create policy staff_delete_testimonials
   on public.testimonials for delete to authenticated
-  using ((select public.is_admin()));
+  using ((select private.is_admin()));
 
 create table if not exists public.site_settings (
   key text primary key check (
@@ -245,13 +251,13 @@ create policy public_read_site_settings
 drop policy if exists staff_insert_site_settings on public.site_settings;
 create policy staff_insert_site_settings
   on public.site_settings for insert to authenticated
-  with check ((select public.is_admin()));
+  with check ((select private.is_admin()));
 
 drop policy if exists staff_update_site_settings on public.site_settings;
 create policy staff_update_site_settings
   on public.site_settings for update to authenticated
-  using ((select public.is_admin()))
-  with check ((select public.is_admin()));
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -287,7 +293,7 @@ create policy public_upload_enquiry_attachment
 drop policy if exists staff_read_enquiry_attachments on storage.objects;
 create policy staff_read_enquiry_attachments
   on storage.objects for select to authenticated
-  using (bucket_id = 'enquiry-attachments' and (select public.is_admin()));
+  using (bucket_id = 'enquiry-attachments' and (select private.is_admin()));
 
 drop policy if exists public_read_project_images on storage.objects;
 create policy public_read_project_images
@@ -297,15 +303,15 @@ create policy public_read_project_images
 drop policy if exists staff_insert_project_images on storage.objects;
 create policy staff_insert_project_images
   on storage.objects for insert to authenticated
-  with check (bucket_id = 'project-images' and (select public.is_admin()));
+  with check (bucket_id = 'project-images' and (select private.is_admin()));
 
 drop policy if exists staff_update_project_images on storage.objects;
 create policy staff_update_project_images
   on storage.objects for update to authenticated
-  using (bucket_id = 'project-images' and (select public.is_admin()))
-  with check (bucket_id = 'project-images' and (select public.is_admin()));
+  using (bucket_id = 'project-images' and (select private.is_admin()))
+  with check (bucket_id = 'project-images' and (select private.is_admin()));
 
 drop policy if exists staff_delete_project_images on storage.objects;
 create policy staff_delete_project_images
   on storage.objects for delete to authenticated
-  using (bucket_id = 'project-images' and (select public.is_admin()));
+  using (bucket_id = 'project-images' and (select private.is_admin()));
