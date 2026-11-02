@@ -37,7 +37,7 @@ The older repository migrations describe a separate initial schema and an older 
 
 - `20261102100637_restore_initial_admin_claim_after_least_privilege.sql` remains historical and is not rewritten.
 - `20261102103000_reconcile_application_schema.sql` adds the application tables, least-privilege grants, allowlist-backed policies, rate-limit trigger, and Storage buckets/policies.
-- The migration uses the existing `admin_users` table and a narrowly scoped `SECURITY DEFINER` helper to check membership without causing RLS recursion. It does not add or replace admin membership rules.
+- The migration uses the existing `admin_users` table and a narrowly scoped `SECURITY DEFINER` membership helper in a non-exposed `private` schema to avoid RLS recursion. The enquiry rate-limit trigger helper is also isolated in `private`, has no API execute grants, and serializes submissions by normalized email to prevent concurrent requests bypassing the hourly limit. It does not add or replace admin membership rules.
 
 Do not apply the new migration to production until it has been run successfully against an isolated Supabase development branch and its schema, policy, grants, and Storage checks have passed. Keep production data and migration history intact.
 
