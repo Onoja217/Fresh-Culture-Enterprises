@@ -60,7 +60,7 @@ create table if not exists public.enquiries (
 create index if not exists enquiries_created_at_idx
   on public.enquiries (created_at desc);
 create index if not exists enquiries_email_created_idx
-  on public.enquiries (email, created_at desc);
+  on public.enquiries (lower(email), created_at desc);
 
 alter table public.enquiries enable row level security;
 revoke all on table public.enquiries from anon, authenticated;
@@ -96,10 +96,18 @@ security definer
 set search_path = ''
 as $
 begin
+  -- Trigger-only guard and per-email lock prevent direct calls and concurrent bypass.
+  if pg_trigger_depth() = 0 then
+    raise exception 'This function can only be invoked by a trigger'
+      using errcode = '42501';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(lower(new.email), 0));
+
   if (
     select count(*)
     from public.enquiries
-    where email = new.email
+    where lower(email) = lower(new.email)
       and created_at > now() - interval '1 hour'
   ) >= 5 then
     raise exception 'Too many enquiries from this email address. Please try again later.'
