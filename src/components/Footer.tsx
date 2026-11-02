@@ -4,11 +4,14 @@ import Logo from "./Logo";
 import { NAV_LINKS } from "../data/site";
 import { SERVICES } from "../data/services";
 import { useSiteSettings } from "../hooks/useSiteSettings";
-import { whatsappLink, telLink, mailLink } from "../lib/contact";
+import { DEFAULT_CONTACT_DETAILS, whatsappLink, telLink, mailLink } from "../lib/contact";
 
 export default function Footer() {
   const { settings } = useSiteSettings();
   const year = new Date().getFullYear();
+  const phone = settings.phone || DEFAULT_CONTACT_DETAILS.phone;
+  const email = settings.email || DEFAULT_CONTACT_DETAILS.email;
+  const whatsapp = settings.whatsapp || DEFAULT_CONTACT_DETAILS.whatsapp;
   const socials = [
     { label: "Facebook", url: settings.facebook },
     { label: "Instagram", url: settings.instagram },
@@ -81,35 +84,29 @@ export default function Footer() {
                 <span>{settings.address}</span>
               </li>
             )}
-            {settings.phone && (
-              <li className="flex gap-3">
-                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" aria-hidden="true" />
-                <a href={telLink(settings.phone)} className="transition-colors hover:text-accent-300">
-                  {settings.phone}
-                </a>
-              </li>
-            )}
-            {settings.email && (
-              <li className="flex gap-3">
-                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" aria-hidden="true" />
-                <a href={mailLink(settings.email)} className="break-all transition-colors hover:text-accent-300">
-                  {settings.email}
-                </a>
-              </li>
-            )}
-            {settings.whatsapp && (
-              <li className="flex gap-3">
-                <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" aria-hidden="true" />
-                <a
-                  href={whatsappLink(settings.whatsapp)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="transition-colors hover:text-accent-300"
-                >
-                  Chat on WhatsApp
-                </a>
-              </li>
-            )}
+            <li className="flex gap-3">
+              <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" aria-hidden="true" />
+              <a href={telLink(phone)} className="transition-colors hover:text-accent-300">
+                {phone}
+              </a>
+            </li>
+            <li className="flex gap-3">
+              <Mail className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" aria-hidden="true" />
+              <a href={mailLink(email)} className="break-all transition-colors hover:text-accent-300">
+                {email}
+              </a>
+            </li>
+            <li className="flex gap-3">
+              <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" aria-hidden="true" />
+              <a
+                href={whatsappLink(whatsapp)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors hover:text-accent-300"
+              >
+                Chat on WhatsApp
+              </a>
+            </li>
           </ul>
         </div>
       </div>
