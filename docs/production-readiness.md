@@ -9,7 +9,7 @@ Set these variables in the hosting provider and in local `.env.local`:
 - `VITE_SUPABASE_URL`: the project's Supabase URL.
 - `VITE_SUPABASE_PUBLISHABLE_KEY`: preferred browser-safe publishable key.
 - `VITE_SUPABASE_ANON_KEY`: legacy fallback if the publishable key is not configured.
-- `VITE_SITE_URL`: the final public HTTPS origin, without a trailing slash.
+- `VITE_SITE_URL`: the final public HTTPS origin, without a trailing slash. When unset, canonical URLs fall back to the current browser origin, which also keeps preview deployments on their own host.
 
 The `VITE_*` prefix means values are embedded in the public browser bundle. The Supabase anon/publishable key is intended for browser use and must be protected by RLS. Never put a Supabase service-role key, database password, or other server secret in a `VITE_*` variable or commit it to this repository.
 
