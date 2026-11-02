@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+
+  --color-primary-50: #f3f6fa;
+  --color-primary-100: #e3eaf3;
+  --color-primary-200: #c5d3e6;
+  --color-primary-300: #94aecf;
+  --color-primary-400: #5e84b3;
+  --color-primary-500: #3a6494;
+  --color-primary-600: #1e4a7a;
+  --color-primary-700: #102b50;
+  --color-primary-800: #0c2140;
+  --color-primary-900: #081629;
+
+  --color-secondary-50: #eef7f3;
+  --color-secondary-100: #d4ede2;
+  --color-secondary-200: #a8dac5;
+  --color-secondary-300: #6cbb9c;
+  --color-secondary-400: #3a9a78;
+  --color-secondary-500: #1b7d5c;
+  --color-secondary-600: #07583b;
+  --color-secondary-700: #064a32;
+  --color-secondary-800: #053a27;
+  --color-secondary-900: #032619;
+
+  --color-accent-50: #fdf8ec;
+  --color-accent-100: #fbefcf;
+  --color-accent-200: #f6dc9b;
+  --color-accent-300: #f0c65c;
+  --color-accent-400: #e6a51a;
+  --color-accent-500: #cc8e0e;
+  --color-accent-600: #a8720a;
+  --color-accent-700: #855a0a;
+  --color-accent-800: #6b4a0e;
+  --color-accent-900: #3d2a07;
+
+  --color-success-50: #eef7f3;
+  --color-success-500: #1b7d5c;
+  --color-success-700: #07583b;
+  --color-warning-50: #fdf8ec;
+  --color-warning-500: #b7791f;
+  --color-warning-700: #855a0a;
+  --color-error-50: #fef3f2;
+  --color-error-500: #d92d20;
+  --color-error-700: #912018;
+
+  --color-neutral-50: #f4f6f8;
+  --color-neutral-100: #e7ebf0;
+  --color-neutral-200: #cfd6de;
+  --color-neutral-300: #aeb8c4;
+  --color-neutral-400: #8691a0;
+  --color-neutral-500: #66717f;
+  --color-neutral-600: #4b5664;
+  --color-neutral-700: #36404c;
+  --color-neutral-800: #202b36;
+  --color-neutral-900: #141b24;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-white text-neutral-800 font-sans leading-[1.5];
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display text-primary-700 leading-[1.2];
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent-500;
+  }
+}
+
+@layer components {
+  .btn,
+  .btn-gold,
+  .btn-navy,
+  .btn-outline,
+  .btn-outline-navy {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-6 py-3 text-sm font-semibold tracking-wide transition-all duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-gold {
+    @apply bg-accent-400 text-primary-900 shadow-sm hover:-translate-y-0.5 hover:bg-accent-300 hover:shadow-md;
+  }
+  .btn-navy {
+    @apply bg-primary-700 text-white hover:-translate-y-0.5 hover:bg-primary-600 hover:shadow-md;
+  }
+  .btn-outline {
+    @apply border border-white/80 text-white hover:bg-white hover:text-primary-700;
+  }
+  .btn-outline-navy {
+    @apply border border-primary-700 text-primary-700 hover:bg-primary-700 hover:text-white;
+  }
+  .eyebrow {
+    @apply text-sm font-semibold uppercase tracking-[0.18em] text-secondary-600;
+  }
+  .card {
+    @apply rounded-xl border border-neutral-100 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg;
+  }
+  .input {
+    @apply w-full rounded-md border border-neutral-200 bg-white px-4 py-3 text-neutral-900 placeholder:text-neutral-400 focus:border-primary-500 focus:outline-2 focus:outline-primary-500/30;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-neutral-700;
+  }
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-10;
+  }
+  .section {
+    @apply py-16 sm:py-20 lg:py-28;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
