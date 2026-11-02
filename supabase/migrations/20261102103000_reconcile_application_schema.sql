@@ -14,7 +14,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select (select auth.uid()) is not null
     and exists (
       select 1
@@ -94,7 +94,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   -- Trigger-only guard and per-email lock prevent direct calls and concurrent bypass.
   if pg_trigger_depth() = 0 then
