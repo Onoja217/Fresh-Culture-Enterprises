@@ -14,9 +14,11 @@ export async function signOutStaff(): Promise<void> {
 }
 
 export async function checkStaffAccess(userId: string): Promise<boolean> {
-  // The database function only provisions the one explicitly approved admin email.
-  // It binds the allowlist entry to auth.uid(), so callers cannot nominate another user.
-  const { error: claimError } = await supabase.rpc("claim_initial_admin");
+  // RLS permits this insert only for the single approved email and only for auth.uid().
+  // ignoreDuplicates makes this safe to call on every session check.
+  const { error: claimError } = await supabase
+    .from("admin_users")
+    .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
   if (claimError) {
     console.error("Initial admin provisioning failed", claimError);
     throw new Error("We could not confirm your access. Please try again.");
