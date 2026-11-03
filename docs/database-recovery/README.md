@@ -63,7 +63,7 @@ This directory contains a review-only SQL artifact for restoring the application
 
 The new Cloudflare Pages Function at `functions/api/enquiries.js` requires these Cloudflare Pages runtime secrets in both production and preview:
 
-- `SUPABASE_SERVICE_ROLE_KEY` — encrypted secret; never expose as a `VITE_*` variable.
+- `SUPABASE_SECRET_KEY` — preferred encrypted `sb_secret_...` key. The Function sends it only in the `apikey` header. A legacy `SUPABASE_SERVICE_ROLE_KEY` JWT is supported as a fallback. Never expose either key as a `VITE_*` variable.
 - `TURNSTILE_SECRET_KEY` — encrypted Cloudflare Turnstile secret.
 - `ENQUIRY_RATE_LIMIT_SECRET` — a separate, random secret used to HMAC the Cloudflare client IP before storing a pseudonymous rate-limit key.
 
