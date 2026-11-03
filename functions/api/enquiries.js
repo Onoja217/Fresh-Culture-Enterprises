@@ -125,6 +125,14 @@ async function readLimitedFormData(request, maxBytes) {
 
 export async function onRequestPost({ request, env }) {
   const requestUrl = new URL(request.url);
+
+  // Preview deployments share the production project URL and must never write
+  // test enquiries into the live business database. Fail closed on every host
+  // except the explicitly configured production hostname.
+  if (!env.PRODUCTION_HOST || requestUrl.hostname !== env.PRODUCTION_HOST) {
+    return json(503, { error: "Enquiry submission is disabled on preview deployments." });
+  }
+
   const origin = request.headers.get("origin");
   if (!origin || origin !== requestUrl.origin) {
     return json(403, { error: "Request origin is not allowed." });
