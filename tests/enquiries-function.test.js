@@ -194,6 +194,9 @@ test("keeps a saved enquiry successful when the optional Resend notification fai
     ENQUIRY_NOTIFICATION_FROM: "Fresh Culture <verified@example.test>",
     ENQUIRY_NOTIFICATION_TO: "freshcultureenterprises@gmail.com",
   };
+  const originalError = console.error;
+  const loggedErrors = [];
+  console.error = (...args) => loggedErrors.push(args);
   const fetcher = mockFetch((url, init) => {
     if (url.includes("siteverify")) {
       return response({ success: true, hostname: "example.pages.dev", action: "enquiry" });
@@ -216,8 +219,10 @@ test("keeps a saved enquiry successful when the optional Resend notification fai
     assert.equal(result.status, 201);
     assert.deepEqual(await result.json(), { ok: true });
     assert.equal(fetcher.calls.at(-1).url, "https://api.resend.com/emails");
+    assert.deepEqual(loggedErrors, [["Optional enquiry notification failed", { status: 500 }]]);
   } finally {
     fetcher.restore();
+    console.error = originalError;
   }
 });
 
