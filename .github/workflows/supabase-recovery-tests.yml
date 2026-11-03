@@ -111,11 +111,18 @@ jobs:
           password_token() {
             local email="$1"
             local password="$2"
-            curl --fail-with-body --silent --show-error \
+            local status
+            status="$(curl --silent --show-error -o /tmp/password-token-response.json -w '%{http_code}' \
               "$API_URL/auth/v1/token?grant_type=password" \
               -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
               -d "$(jq -n --arg email "$email" --arg password "$password" \
-                '{email:$email,password:$password}')" | jq -r '.access_token'
+                '{email:$email,password:$password}')")"
+            if [[ "$status" != "200" ]]; then
+              echo "Auth password-token request failed for a disposable test user: HTTP $status"
+              cat /tmp/password-token-response.json
+              return 1
+            fi
+            jq -r '.access_token' /tmp/password-token-response.json
           }
 
           admin_token="$(password_token "storage-admin@example.test" "Local-Test-Admin-Password-123!")"
