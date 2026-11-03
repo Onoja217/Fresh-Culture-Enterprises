@@ -174,12 +174,17 @@ jobs:
           test "$admin_download" = "200" || { echo "::error::Admin private attachment download failed: HTTP $admin_download"; exit 1; }
 
           # The application creates a short-lived signed URL for staff attachment access.
-          signed_payload="$(curl --fail-with-body --silent --show-error \
+          signed_status="$(curl --silent --show-error -o /tmp/signed-url-response.json -w '%{http_code}' \
             -X POST "$API_URL/storage/v1/object/sign/enquiry-attachments/ci-http-attachment.pdf" \
             -H "apikey: $ANON_KEY" -H "Authorization: Bearer $admin_token" \
             -H "Content-Type: application/json" -d '{"expiresIn":300}')"
-          signed_path="$(jq -r '.signedURL // empty' <<< "$signed_payload")"
-          test -n "$signed_path" || { echo "::error::Admin could not create a signed attachment URL"; exit 1; }
+          if [[ "$signed_status" != "200" ]]; then
+            cat /tmp/signed-url-response.json
+            echo "::error::Admin signed attachment URL creation failed: HTTP $signed_status"
+            exit 1
+          fi
+          signed_path="$(jq -r '.signedURL // empty' /tmp/signed-url-response.json)"
+          test -n "$signed_path" || { cat /tmp/signed-url-response.json; echo "::error::Admin response did not contain signedURL"; exit 1; }
           if [[ "$signed_path" = http* ]]; then
             signed_url="$signed_path"
           elif [[ "$signed_path" = /storage/v1/* ]]; then
