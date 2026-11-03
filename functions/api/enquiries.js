@@ -83,11 +83,12 @@ async function verifyTurnstile(token, ip, secret, hostname) {
 }
 
 async function supabaseRequest(baseUrl, serviceKey, path, options = {}) {
+  // Supabase's current sb_secret_* keys are opaque and must be sent only
+  // in the apikey header. Legacy service_role JWTs also work this way.
   return fetch(`${baseUrl.replace(/\/$/, "")}${path}`, {
     ...options,
     headers: {
       apikey: serviceKey,
-      authorization: `Bearer ${serviceKey}`,
       ...(options.headers || {}),
     },
   });
@@ -130,7 +131,8 @@ export async function onRequestPost({ request, env }) {
   }
 
   const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
-  if (!supabaseUrl || !env.SUPABASE_SERVICE_ROLE_KEY || !env.TURNSTILE_SECRET_KEY || !env.ENQUIRY_RATE_LIMIT_SECRET) {
+  const supabaseSecretKey = env.SUPABASE_SECRET_KEY || supabaseSecretKey;
+  if (!supabaseUrl || !supabaseSecretKey || !env.TURNSTILE_SECRET_KEY || !env.ENQUIRY_RATE_LIMIT_SECRET) {
     return json(503, { error: "Secure enquiry submission is not configured yet. Please contact us by phone or email." });
   }
 
@@ -216,7 +218,7 @@ export async function onRequestPost({ request, env }) {
   const ipHash = await hashClientIp(ip, env.ENQUIRY_RATE_LIMIT_SECRET);
   const rateLimitResponse = await supabaseRequest(
     supabaseUrl,
-    env.SUPABASE_SERVICE_ROLE_KEY,
+    supabaseSecretKey,
     "/rest/v1/rpc/consume_enquiry_ip_rate_limit",
     {
       method: "POST",
@@ -248,7 +250,7 @@ export async function onRequestPost({ request, env }) {
     if (attachment && attachmentPath) {
       const upload = await supabaseRequest(
         supabaseUrl,
-        env.SUPABASE_SERVICE_ROLE_KEY,
+        supabaseSecretKey,
         `/storage/v1/object/enquiry-attachments/${attachmentPath}`,
         {
           method: "POST",
@@ -267,7 +269,7 @@ export async function onRequestPost({ request, env }) {
 
     const insert = await supabaseRequest(
       supabaseUrl,
-      env.SUPABASE_SERVICE_ROLE_KEY,
+      supabaseSecretKey,
       "/rest/v1/enquiries",
       {
         method: "POST",
@@ -295,7 +297,7 @@ export async function onRequestPost({ request, env }) {
       if (uploadedPath) {
         await supabaseRequest(
           supabaseUrl,
-          env.SUPABASE_SERVICE_ROLE_KEY,
+          supabaseSecretKey,
           `/storage/v1/object/enquiry-attachments/${uploadedPath}`,
           { method: "DELETE" },
         ).catch(() => null);
@@ -311,7 +313,7 @@ export async function onRequestPost({ request, env }) {
     if (uploadedPath) {
       await supabaseRequest(
         supabaseUrl,
-        env.SUPABASE_SERVICE_ROLE_KEY,
+        supabaseSecretKey,
         `/storage/v1/object/enquiry-attachments/${uploadedPath}`,
         { method: "DELETE" },
       ).catch(() => null);

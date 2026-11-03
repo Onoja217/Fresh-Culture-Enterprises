@@ -4,7 +4,7 @@ import { onRequestPost } from "../functions/api/enquiries.js";
 
 const ENV = {
   VITE_SUPABASE_URL: "https://supabase.example.test",
-  SUPABASE_SERVICE_ROLE_KEY: "test-service-role-secret",
+  SUPABASE_SECRET_KEY: "sb_secret_test_key",
   TURNSTILE_SECRET_KEY: "test-turnstile-secret",
   ENQUIRY_RATE_LIMIT_SECRET: "test-rate-limit-hmac-secret",
 };
@@ -65,6 +65,10 @@ function mockFetch(handler) {
 }
 
 function validExternalCalls(url, init) {
+  if (url.startsWith("https://supabase.example.test/")) {
+    assert.equal(init.headers.apikey, ENV.SUPABASE_SECRET_KEY);
+    assert.equal(init.headers.authorization, undefined);
+  }
   if (url.includes("siteverify")) {
     return response({ success: true, hostname: "example.pages.dev", action: "enquiry" });
   }
@@ -73,7 +77,8 @@ function validExternalCalls(url, init) {
   }
   if (url.endsWith("/rest/v1/enquiries")) {
     assert.equal(init.method, "POST");
-    assert.equal(init.headers.authorization, `Bearer ${ENV.SUPABASE_SERVICE_ROLE_KEY}`);
+    assert.equal(init.headers.apikey, ENV.SUPABASE_SECRET_KEY);
+    assert.equal(init.headers.authorization, undefined);
     return response({}, 201);
   }
   throw new Error(`Unexpected outbound request: ${url}`);
