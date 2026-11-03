@@ -1,11 +1,7 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "fresh-culture-enterprises",
   "compatibility_date": "2026-11-02",
-  "preview_urls": true,
-  "workers_dev": false,
-  "assets": {
-    "directory": "./dist"
-  },
+  "pages_build_output_dir": "./dist",
   "previews": {}
 }
