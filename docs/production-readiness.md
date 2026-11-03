@@ -19,10 +19,19 @@ The `VITE_*` prefix means values are embedded in the public browser bundle. The 
 2. Confirm the deployed Supabase URL and anon key point to the intended production project.
 3. Apply migrations through the approved Supabase deployment process, then verify RLS and grants against the live project. In particular, test that anonymous users cannot read enquiries or private attachments, and cannot modify projects, testimonials, or site settings.
 4. Verify that only explicitly allowlisted staff accounts can read or change admin data. Test with an ordinary authenticated account as well as an anonymous session.
-5. Test the private `enquiry-attachments` bucket: anonymous upload is currently permitted for a single flat object name, while reads are staff-only. Verify the 10 MB and MIME restrictions in the live bucket. Review storage usage and cleanup of abandoned uploads.
-6. Add server-side bot protection and abuse controls before relying on the public enquiry form. The current honeypot and minimum-fill-time checks are client-side and can be bypassed. The database trigger limits by email address, which does not prevent abuse using rotating addresses. Prefer a server-side submission endpoint or Supabase Edge Function with verified CAPTCHA/Turnstile tokens and request-level rate limiting. Keep verification secrets server-side.
-7. Confirm backups, retention, alerting, and a process for responding to data-access or security incidents.
-8. Run a browser/mobile smoke test of public pages, quote submission, staff login, staff-only views, and private attachment access.
+5. Configure the Cloudflare Pages Function secrets `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET_KEY`, and `ENQUIRY_RATE_LIMIT_SECRET` in both production and preview environments. Configure the public build variable `VITE_TURNSTILE_SITE_KEY` separately for production and preview: the production key must allow the production hostname, and the preview key must allow the Pages preview hostname(s). The existing `VITE_SUPABASE_URL` is reused by the function; no service-role key may use a `VITE_` prefix.
+6. The enquiry form now submits multipart data to the same-origin `/api/enquiries` Pages Function. The function validates fields and file signatures, verifies Turnstile server-side (including hostname and action), applies a 20-request/hour IP limit using the Cloudflare-provided `CF-Connecting-IP` header, and writes enquiries using the server-only service-role key. Anonymous and ordinary authenticated browser roles have no direct `INSERT` privilege on `public.enquiries`, so PostgREST cannot bypass the verification endpoint. The database trigger separately limits normalized email addresses to five per hour. Keep all three server secrets encrypted in Cloudflare Pages; never expose them in browser bundles or Git.
+7. The private `enquiry-attachments` bucket must not allow direct anonymous uploads. The recovery SQL removes the public upload policy; only the verified Pages Function uploads after CAPTCHA and rate-limit checks. Verify 10 MB and MIME restrictions in the live bucket. The Function deletes an uploaded object if the enquiry insert fails. Review the pseudonymous IP-rate-limit table's two-day retention and storage usage.
+8. Enable Supabase Auth leaked-password protection in project Auth settings and verify the Security Advisor warning clears.
+9. Confirm backups, retention, alerting, and a process for responding to data-access or security incidents.
+10. Run a browser/mobile smoke test of public pages, quote submission with and without attachments, staff login, staff-only views, and private attachment access.
+
+
+## Dependency audit
+
+The current lockfile reports four npm advisories: one high and three moderate. The high-severity Vite advisory and one moderate esbuild advisory are in development/build dependencies. Two moderate advisories affect React Router 6.x. The production-only gate `npm audit --omit=dev --audit-level=high` passes, so no high/critical production dependency advisory is currently reported.
+
+The app uses React Router's client-side `BrowserRouter` declarative mode (not SSR). The reviewed navigation links use fixed route prefixes and service/project slugs; project slugs are constrained to lowercase letters, digits, and hyphens. That reduces the reachability of the open-redirect advisory's untrusted-path condition, but it does not remove the dependency advisory. Upgrade the Vite/React Router toolchain or document an explicit risk acceptance before launch. The full advisory list is printed by CI's dependency-report step.
 
 ## Current repository safeguards
 

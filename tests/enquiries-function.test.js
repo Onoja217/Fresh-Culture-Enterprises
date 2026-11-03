@@ -1,0 +1,219 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onRequestPost } from "../functions/api/enquiries.js";
+
+const ENV = {
+  VITE_SUPABASE_URL: "https://supabase.example.test",
+  SUPABASE_SERVICE_ROLE_KEY: "test-service-role-secret",
+  TURNSTILE_SECRET_KEY: "test-turnstile-secret",
+  ENQUIRY_RATE_LIMIT_SECRET: "test-rate-limit-hmac-secret",
+};
+
+function makeForm(overrides = {}, attachment = null) {
+  const form = new FormData();
+  const values = {
+    kind: "contact",
+    full_name: "Test Customer",
+    email: "customer@example.test",
+    phone: "+2348012345678",
+    service_slug: "",
+    location: "",
+    message: "Please contact me about your services.",
+    preferred_contact: "email",
+    turnstile_token: "test-turnstile-token",
+    company_website: "",
+    ...overrides,
+  };
+  for (const [key, value] of Object.entries(values)) form.set(key, value);
+  if (attachment) form.set("attachment", attachment);
+  return form;
+}
+
+function makeRequest(form, headers = {}) {
+  return new Request("https://example.pages.dev/api/enquiries", {
+    method: "POST",
+    headers: {
+      origin: "https://example.pages.dev",
+      "cf-connecting-ip": "203.0.113.10",
+      ...headers,
+    },
+    body: form,
+  });
+}
+
+function response(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function mockFetch(handler) {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, init });
+    return handler(url, init, calls);
+  };
+  return {
+    calls,
+    restore() {
+      globalThis.fetch = original;
+    },
+  };
+}
+
+function validExternalCalls(url, init) {
+  if (url.includes("siteverify")) {
+    return response({ success: true, hostname: "example.pages.dev", action: "enquiry" });
+  }
+  if (url.endsWith("/rest/v1/rpc/consume_enquiry_ip_rate_limit")) {
+    return response(true);
+  }
+  if (url.endsWith("/rest/v1/enquiries")) {
+    assert.equal(init.method, "POST");
+    assert.equal(init.headers.authorization, `Bearer ${ENV.SUPABASE_SERVICE_ROLE_KEY}`);
+    return response({}, 201);
+  }
+  throw new Error(`Unexpected outbound request: ${url}`);
+}
+
+test("rejects requests without a same-origin Origin header", async () => {
+  const req = makeRequest(makeForm(), { origin: "https://attacker.example" });
+  const result = await onRequestPost({ request: req, env: ENV });
+  assert.equal(result.status, 403);
+});
+
+test("rejects oversized request bodies before parsing multipart form data", async () => {
+  const req = makeRequest(makeForm(), {
+    "content-length": String(10 * 1024 * 1024 + 64 * 1024 + 1),
+  });
+  const result = await onRequestPost({ request: req, env: ENV });
+  assert.equal(result.status, 413);
+});
+
+test("rejects oversized streaming bodies even without Content-Length", async () => {
+  const body = "x".repeat(10 * 1024 * 1024 + 64 * 1024 + 1);
+  const req = new Request("https://example.pages.dev/api/enquiries", {
+    method: "POST",
+    headers: {
+      origin: "https://example.pages.dev",
+      "cf-connecting-ip": "203.0.113.10",
+      "content-type": "multipart/form-data; boundary=not-parsed",
+    },
+    body,
+  });
+  assert.equal(req.headers.has("content-length"), false);
+  const result = await onRequestPost({ request: req, env: ENV });
+  assert.equal(result.status, 413);
+});
+
+test("fails closed when server secrets are not configured", async () => {
+  const req = makeRequest(makeForm());
+  const result = await onRequestPost({ request: req, env: { VITE_SUPABASE_URL: ENV.VITE_SUPABASE_URL } });
+  assert.equal(result.status, 503);
+});
+
+test("server-side honeypot quietly accepts but does not persist spam", async () => {
+  const fetcher = mockFetch(() => {
+    throw new Error("Honeypot requests must not call external services");
+  });
+  try {
+    const req = makeRequest(makeForm({ company_website: "spam.example" }));
+    const result = await onRequestPost({ request: req, env: ENV });
+    assert.equal(result.status, 201);
+    assert.equal(fetcher.calls.length, 0);
+  } finally {
+    fetcher.restore();
+  }
+});
+
+test("rejects malformed enquiry fields before contacting external services", async () => {
+  const fetcher = mockFetch(() => {
+    throw new Error("Invalid requests must not call external services");
+  });
+  try {
+    const req = makeRequest(makeForm({ email: "not-an-email" }));
+    const result = await onRequestPost({ request: req, env: ENV });
+    assert.equal(result.status, 400);
+    assert.equal(fetcher.calls.length, 0);
+  } finally {
+    fetcher.restore();
+  }
+});
+
+test("verifies Turnstile and persists a valid enquiry through the server endpoint", async () => {
+  const fetcher = mockFetch(validExternalCalls);
+  try {
+    const req = makeRequest(makeForm());
+    const result = await onRequestPost({ request: req, env: ENV });
+    assert.equal(result.status, 201);
+    assert.deepEqual(await result.json(), { ok: true });
+    assert.equal(fetcher.calls.length, 3);
+    assert.match(fetcher.calls[0].url, /siteverify/);
+    assert.match(fetcher.calls[1].url, /consume_enquiry_ip_rate_limit/);
+    assert.match(fetcher.calls[2].url, /\/rest\/v1\/enquiries$/);
+  } finally {
+    fetcher.restore();
+  }
+});
+
+test("rejects requests after the per-IP hourly limit", async () => {
+  const fetcher = mockFetch((url) => {
+    if (url.includes("siteverify")) {
+      return response({ success: true, hostname: "example.pages.dev", action: "enquiry" });
+    }
+    if (url.endsWith("/rest/v1/rpc/consume_enquiry_ip_rate_limit")) return response(false);
+    throw new Error("Rate-limited requests must not insert enquiries");
+  });
+  try {
+    const req = makeRequest(makeForm());
+    const result = await onRequestPost({ request: req, env: ENV });
+    assert.equal(result.status, 429);
+    assert.equal(fetcher.calls.length, 2);
+  } finally {
+    fetcher.restore();
+  }
+});
+
+test("rejects files whose MIME type does not match their file signature", async () => {
+  const fetcher = mockFetch(() => {
+    throw new Error("Invalid attachments must not call external services");
+  });
+  try {
+    const file = new File(["not a PDF"], "fake.pdf", { type: "application/pdf" });
+    const req = makeRequest(makeForm({}, file));
+    const result = await onRequestPost({ request: req, env: ENV });
+    assert.equal(result.status, 400);
+    assert.equal(fetcher.calls.length, 0);
+  } finally {
+    fetcher.restore();
+  }
+});
+
+test("removes an uploaded attachment when the enquiry insert is rate limited", async () => {
+  const fetcher = mockFetch((url, init) => {
+    if (url.includes("siteverify")) {
+      return response({ success: true, hostname: "example.pages.dev", action: "enquiry" });
+    }
+    if (url.endsWith("/rest/v1/rpc/consume_enquiry_ip_rate_limit")) return response(true);
+    if (url.includes("/storage/v1/object/enquiry-attachments/")) {
+      return init.method === "DELETE" ? response({}, 200) : response({}, 200);
+    }
+    if (url.endsWith("/rest/v1/enquiries")) return response({ code: "P0001" }, 400);
+    throw new Error(`Unexpected outbound request: ${url}`);
+  });
+  try {
+    const pdf = new File(["%PDF-1.7 test attachment"], "brief.pdf", { type: "application/pdf" });
+    const req = makeRequest(makeForm({}, pdf));
+    const result = await onRequestPost({ request: req, env: ENV });
+    assert.equal(result.status, 429);
+    const storageCalls = fetcher.calls.filter((call) => call.url.includes("/storage/v1/object/enquiry-attachments/"));
+    assert.equal(storageCalls.length, 2);
+    assert.equal(storageCalls[0].init.method, "POST");
+    assert.equal(storageCalls[1].init.method, "DELETE");
+  } finally {
+    fetcher.restore();
+  }
+});

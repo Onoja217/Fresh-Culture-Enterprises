@@ -1,0 +1,28 @@
+project_id = "freshculture-recovery-ci"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+# Prevent Supabase CLI startup from auto-applying the repository's nine migrations.
+# The workflow explicitly applies only the six migration versions recorded in production.
+[db.migrations]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://localhost:3000"]
+jwt_expiry = 3600
+enable_signup = true
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
