@@ -59,12 +59,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Three legacy versions are safe no-op placeholders now. Mark them,
-          # and the six production-recorded admin versions, as present locally.
-          supabase migration repair 20261102081324 20261102081343 20261102082737 \
-            20261102095255 20261102095306 20261102095952 20261102100048 \
-            20261102100305 20261102100637 --local --status applied
-          supabase migration up --local
+          # The six admin versions are already recorded in production.
+          # Leave the three older versions pending so --include-all executes
+          # their now-empty compatibility files before applying the forward fix.
+          supabase migration repair 20261102095255 20261102095306 20261102095952 \
+            20261102100048 20261102100305 20261102100637 --local --status applied
+          supabase migration up --local --include-all
           supabase migration list --local
 
       - name: Run timestamp, public RLS, authenticated authorization and Storage regression tests
