@@ -173,6 +173,7 @@ jobs:
           server_insert="$(curl --silent --show-error -o /tmp/server-enquiry-insert.json -w '%{http_code}' \
             -X POST "$API_URL/rest/v1/enquiries" \
             -H "apikey: $SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
             -H "Content-Type: application/json" -H "Prefer: return=minimal" \
             -d '{"kind":"contact","full_name":"CI Server Endpoint","email":"ci-server-endpoint@example.test","phone":"+2348000000000","message":"Server role insert authorization regression fixture.","preferred_contact":"email","status":"new"}')"
           test "$server_insert" = "201" || { cat /tmp/server-enquiry-insert.json; echo "::error::Server-side enquiry insert failed: HTTP $server_insert"; exit 1; }
