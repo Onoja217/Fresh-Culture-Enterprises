@@ -131,7 +131,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
-  const supabaseSecretKey = env.SUPABASE_SECRET_KEY || supabaseSecretKey;
+  const supabaseSecretKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !supabaseSecretKey || !env.TURNSTILE_SECRET_KEY || !env.ENQUIRY_RATE_LIMIT_SECRET) {
     return json(503, { error: "Secure enquiry submission is not configured yet. Please contact us by phone or email." });
   }
