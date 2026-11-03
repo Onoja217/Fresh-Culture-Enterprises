@@ -192,8 +192,16 @@ jobs:
           else
             signed_url="$API_URL/storage/v1$signed_path"
           fi
-          signed_download="$(curl --silent --show-error -o /tmp/signed-download.bin -w '%{http_code}' "$signed_url" -H "apikey: $ANON_KEY")"
-          test "$signed_download" = "200" || { echo "::error::Signed attachment download failed: HTTP $signed_download"; exit 1; }
+          # Keep the token out of logs; report the HTTP body when signed access fails.
+          signed_download="$(curl --silent --show-error -o /tmp/signed-download-response.bin -w '%{http_code}' "$signed_url" -H "apikey: $ANON_KEY")"
+          if [[ "$signed_download" != "200" ]]; then
+            echo "Signed URL path shape: $(sed -E 's/(token=)[^&]*/\\1[redacted]/g' <<< "$signed_path")"
+            echo "Signed download response body:"
+            head -c 2000 /tmp/signed-download-response.bin
+            echo
+            echo "::error::Signed attachment download failed: HTTP $signed_download"
+            exit 1
+          fi
 
           # An ordinary authenticated user cannot upload project images.
           member_upload="$(curl --silent --show-error -o /tmp/member-upload.json -w '%{http_code}' \
