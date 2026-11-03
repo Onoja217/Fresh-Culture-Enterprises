@@ -138,7 +138,7 @@ test("rejects oversized streaming bodies even without Content-Length", async () 
 
 test("fails closed when server secrets are not configured", async () => {
   const req = makeRequest(makeForm());
-  const result = await onRequestPost({ request: req, env: { SUPABASE_URL: ENV.SUPABASE_URL } });
+  const result = await onRequestPost({ request: req, env: { SUPABASE_URL: ENV.SUPABASE_URL, PRODUCTION_HOST: ENV.PRODUCTION_HOST } });
   assert.equal(result.status, 503);
 });
 
