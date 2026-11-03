@@ -186,6 +186,41 @@ test("verifies Turnstile and persists a valid enquiry through the server endpoin
   }
 });
 
+test("keeps a saved enquiry successful when the optional Resend notification fails", async () => {
+  const env = {
+    ...ENV,
+    RESEND_NOTIFICATIONS_ENABLED: "true",
+    RESEND_API_KEY: "test-resend-key",
+    ENQUIRY_NOTIFICATION_FROM: "Fresh Culture <verified@example.test>",
+    ENQUIRY_NOTIFICATION_TO: "freshcultureenterprises@gmail.com",
+  };
+  const fetcher = mockFetch((url, init) => {
+    if (url.includes("siteverify")) {
+      return response({ success: true, hostname: "example.pages.dev", action: "enquiry" });
+    }
+    if (url.endsWith("/rest/v1/rpc/consume_enquiry_ip_rate_limit")) return response(true);
+    if (url.endsWith("/rest/v1/enquiries")) return response({}, 201);
+    if (url === "https://api.resend.com/emails") {
+      assert.equal(init.method, "POST");
+      assert.equal(init.headers.authorization, "Bearer test-resend-key");
+      const payload = JSON.parse(init.body);
+      assert.deepEqual(payload.to, ["freshcultureenterprises@gmail.com"]);
+      assert.equal(payload.from, env.ENQUIRY_NOTIFICATION_FROM);
+      return response({ message: "simulated Resend failure" }, 500);
+    }
+    throw new Error(`Unexpected outbound request: ${url}`);
+  });
+  try {
+    const req = makeRequest(makeForm());
+    const result = await onRequestPost({ request: req, env });
+    assert.equal(result.status, 201);
+    assert.deepEqual(await result.json(), { ok: true });
+    assert.equal(fetcher.calls.at(-1).url, "https://api.resend.com/emails");
+  } finally {
+    fetcher.restore();
+  }
+});
+
 test("rejects requests after the per-IP hourly limit", async () => {
   const fetcher = mockFetch((url) => {
     if (url.includes("siteverify")) {
