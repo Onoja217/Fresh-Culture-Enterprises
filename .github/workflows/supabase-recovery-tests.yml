@@ -90,12 +90,19 @@ jobs:
           create_user() {
             local email="$1"
             local password="$2"
-            curl --fail-with-body --silent --show-error \
+            local status
+            status="$(curl --silent --show-error -o /tmp/create-user-response.json -w '%{http_code}' \
               "$API_URL/auth/v1/admin/users" \
               -H "apikey: $SERVICE_ROLE_KEY" \
               -H "Content-Type: application/json" \
               -d "$(jq -n --arg email "$email" --arg password "$password" \
-                '{email:$email,password:$password,email_confirm:true}')" 
+                '{email:$email,password:$password,email_confirm:true}')")"
+            if [[ "$status" != "200" && "$status" != "201" ]]; then
+              echo "Auth admin-user creation failed for a disposable test user: HTTP $status"
+              cat /tmp/create-user-response.json
+              return 1
+            fi
+            cat /tmp/create-user-response.json
           }
 
           admin_user="$(create_user "storage-admin@example.test" "Local-Test-Admin-Password-123!")"
