@@ -70,3 +70,16 @@ The new Cloudflare Pages Function at `functions/api/enquiries.js` requires these
 The frontend also requires the public build variable `VITE_TURNSTILE_SITE_KEY` in both environments. Configure the production value for the production hostname and the preview value for the Pages preview hostname(s); use separate Turnstile widgets/site keys if the allowed-hostname lists differ. The existing `VITE_SUPABASE_URL` is reused by the Function. Until the site key and all three secrets are configured, the form fails closed and directs visitors to the published phone/email contact channels.
 
 The endpoint enforces same-origin requests, validates field lengths and file signatures, verifies the Turnstile hostname/action, rate-limits by Cloudflare client IP (20/hour) and normalized email (5/hour in PostgreSQL), and cleans up an uploaded attachment if the enquiry insert fails. Anonymous and authenticated browser roles have no direct enquiry INSERT grant; only the server-only service role can insert after verification. The IP rate-limit table stores only HMAC pseudonyms and deletes entries older than 48 hours.
+
+
+## Migration-history reconciliation blocker
+
+The repository contains three older migrations that are not recorded in the live production migration history:
+
+- `20261102081324_create_admin_access_and_enquiries.sql` creates a public INSERT policy for enquiries, a public attachment-upload policy, and a `SECURITY DEFINER` `public.is_admin()` function.
+- `20261102081343_create_portfolio_testimonials_settings.sql` creates the portfolio, testimonials, settings, and project-image objects.
+- `20261102082737_tighten_table_grants_least_privilege.sql` revokes all privileges on `admin_users` from authenticated users and grants SELECT only.
+
+Production already records six later admin-access migrations. Applying these three missing older migrations after those later migrations could restore the unsafe public enquiry/upload policies and revoke the authenticated INSERT grant required by the approved initial-admin claim. The disposable test workflow deliberately applies only the six versions recorded in production, then applies the forward recovery SQL draft.
+
+**Do not run `supabase db push` or apply these unrecorded migrations to production until migration history is reconciled.** Generate a reviewed forward migration with `supabase migration new`, ensure it applies the safe schema/policies after the six recorded migrations, and update CI to apply that actual migration rather than the documentation draft.

@@ -32,6 +32,19 @@ BEGIN
     RAISE EXCEPTION 'RLS is not enabled on site_settings';
   END IF;
 
+  IF (SELECT prosecdef FROM pg_proc WHERE oid = 'public.is_admin()'::regprocedure) THEN
+    RAISE EXCEPTION 'public.is_admin() must use SECURITY INVOKER';
+  END IF;
+  IF has_function_privilege('anon', 'public.consume_enquiry_ip_rate_limit(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon must not execute the service-role IP rate-limit RPC';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.consume_enquiry_ip_rate_limit(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated users must not execute the service-role IP rate-limit RPC';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.consume_enquiry_ip_rate_limit(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role must execute the IP rate-limit RPC';
+  END IF;
+
   IF has_table_privilege('anon', 'public.enquiries', 'SELECT') THEN
     RAISE EXCEPTION 'anon unexpectedly has table-level SELECT on enquiries';
   END IF;
