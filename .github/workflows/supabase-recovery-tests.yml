@@ -6,6 +6,7 @@ on:
     paths:
       - "docs/database-recovery/**"
       - "supabase/config.toml"
+      - "supabase/migrations/**"
       - ".github/workflows/supabase-recovery-tests.yml"
   workflow_dispatch:
 
@@ -29,6 +30,17 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 2.79.0
+
+      - name: Generate the forward migration with the Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase migration new restore_fresh_culture_application_schema
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_restore_fresh_culture_application_schema.sql' -print -quit)"
+          test -n "$migration_file"
+          cp docs/database-recovery/forward-migration-review.sql "$migration_file"
+          echo "Generated forward migration: $migration_file"
+          echo "FORWARD_MIGRATION=$migration_file" >> "$GITHUB_ENV"
 
       - name: Start disposable local Supabase stack
         run: |
@@ -54,13 +66,17 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Apply recovery SQL draft to disposable database
+      - name: Reconcile disposable migration history and apply generated migration
         shell: bash
         run: |
           set -euo pipefail
-          DB_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
-          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-            < docs/database-recovery/forward-migration-review.sql
+          # Three legacy versions are safe no-op placeholders now. Mark them,
+          # and the six production-recorded admin versions, as present locally.
+          supabase migration repair 20261102081324 20261102081343 20261102082737 \
+            20261102095255 20261102095306 20261102095952 20261102100048 \
+            20261102100305 20261102100637 --local --status applied
+          supabase migration up --local
+          supabase migration list --local
 
       - name: Run timestamp, public RLS, authenticated authorization and Storage regression tests
         shell: bash
