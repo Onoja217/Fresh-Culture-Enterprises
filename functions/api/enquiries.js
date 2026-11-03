@@ -131,7 +131,7 @@ async function sendEnquiryNotification(env, enquiry) {
   ).join("");
 
   try {
-    await fetch("https://api.resend.com/emails", {
+    const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         authorization: `Bearer ${env.RESEND_API_KEY}`,
@@ -144,8 +144,14 @@ async function sendEnquiryNotification(env, enquiry) {
         html,
       }),
     });
+
+    if (!response.ok) {
+      // Log only the provider status; never log enquiry content or credentials.
+      console.error("Optional enquiry notification failed", { status: response.status });
+    }
   } catch {
-    // The enquiry is already safely stored. Email delivery can be retried separately.
+    // The enquiry is already safely stored. Record only a non-sensitive failure signal.
+    console.error("Optional enquiry notification failed", { reason: "network_error" });
   }
 }
 
