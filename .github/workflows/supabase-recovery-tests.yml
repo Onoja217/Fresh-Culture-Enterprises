@@ -93,13 +93,14 @@ jobs:
             local status
             status="$(curl --silent --show-error -o /tmp/create-user-response.json -w '%{http_code}' \
               "$API_URL/auth/v1/admin/users" \
-              -H "apikey: $SERVICE_ROLE_KEY" \
+              -H "apikey: $ANON_KEY" \
+              -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
               -H "Content-Type: application/json" \
               -d "$(jq -n --arg email "$email" --arg password "$password" \
                 '{email:$email,password:$password,email_confirm:true}')")"
             if [[ "$status" != "200" && "$status" != "201" ]]; then
-              echo "Auth admin-user creation failed for a disposable test user: HTTP $status"
-              cat /tmp/create-user-response.json
+              echo "Auth admin-user creation failed for a disposable test user: HTTP $status" >&2
+              cat /tmp/create-user-response.json >&2
               return 1
             fi
             cat /tmp/create-user-response.json
