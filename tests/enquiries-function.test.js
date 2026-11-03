@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { onRequestPost } from "../functions/api/enquiries.js";
 
 const ENV = {
-  VITE_SUPABASE_URL: "https://supabase.example.test",
+  SUPABASE_URL: "https://supabase.example.test",
   SUPABASE_SECRET_KEY: "sb_secret_test_key",
   TURNSTILE_SECRET_KEY: "test-turnstile-secret",
   ENQUIRY_RATE_LIMIT_SECRET: "test-rate-limit-hmac-secret",
@@ -116,7 +116,7 @@ test("rejects oversized streaming bodies even without Content-Length", async () 
 
 test("fails closed when server secrets are not configured", async () => {
   const req = makeRequest(makeForm());
-  const result = await onRequestPost({ request: req, env: { VITE_SUPABASE_URL: ENV.VITE_SUPABASE_URL } });
+  const result = await onRequestPost({ request: req, env: { SUPABASE_URL: ENV.SUPABASE_URL } });
   assert.equal(result.status, 503);
 });
 
