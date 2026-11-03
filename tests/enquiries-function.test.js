@@ -4,6 +4,7 @@ import { onRequestPost } from "../functions/api/enquiries.js";
 
 const ENV = {
   SUPABASE_URL: "https://supabase.example.test",
+  PRODUCTION_HOST: "example.pages.dev",
   SUPABASE_SECRET_KEY: "sb_secret_test_key",
   TURNSTILE_SECRET_KEY: "test-turnstile-secret",
   ENQUIRY_RATE_LIMIT_SECRET: "test-rate-limit-hmac-secret",
@@ -88,6 +89,27 @@ test("rejects requests without a same-origin Origin header", async () => {
   const req = makeRequest(makeForm(), { origin: "https://attacker.example" });
   const result = await onRequestPost({ request: req, env: ENV });
   assert.equal(result.status, 403);
+});
+
+test("fails closed on preview hosts before making any external request", async () => {
+  const fetcher = mockFetch(() => {
+    throw new Error("Preview enquiries must not contact production services");
+  });
+  try {
+    const req = new Request("https://preview.example.pages.dev/api/enquiries", {
+      method: "POST",
+      headers: {
+        origin: "https://preview.example.pages.dev",
+        "cf-connecting-ip": "203.0.113.10",
+      },
+      body: makeForm(),
+    });
+    const result = await onRequestPost({ request: req, env: ENV });
+    assert.equal(result.status, 503);
+    assert.equal(fetcher.calls.length, 0);
+  } finally {
+    fetcher.restore();
+  }
 });
 
 test("rejects oversized request bodies before parsing multipart form data", async () => {
