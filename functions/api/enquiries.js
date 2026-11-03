@@ -94,6 +94,61 @@ async function supabaseRequest(baseUrl, serviceKey, path, options = {}) {
   });
 }
 
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
+async function sendEnquiryNotification(env, enquiry) {
+  // Notifications remain opt-in until Fresh Culture verifies its sender in Resend.
+  // Delivery is deliberately best-effort: it must never undo a saved enquiry.
+  if (
+    env.RESEND_NOTIFICATIONS_ENABLED !== "true"
+    || !env.RESEND_API_KEY
+    || !env.ENQUIRY_NOTIFICATION_FROM
+    || !env.ENQUIRY_NOTIFICATION_TO
+  ) {
+    return;
+  }
+
+  const details = [
+    ["Type", enquiry.kind],
+    ["Name", enquiry.full_name],
+    ["Email", enquiry.email],
+    ["Phone", enquiry.phone],
+    ["Preferred contact", enquiry.preferred_contact],
+    ["Service", enquiry.service_slug || "—"],
+    ["Location", enquiry.location || "—"],
+    ["Message", enquiry.message],
+  ];
+  const html = details.map(([label, value]) =>
+    `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`
+  ).join("");
+
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.ENQUIRY_NOTIFICATION_FROM,
+        to: [env.ENQUIRY_NOTIFICATION_TO],
+        subject: `New Fresh Culture ${enquiry.kind} enquiry`,
+        html,
+      }),
+    });
+  } catch {
+    // The enquiry is already safely stored. Email delivery can be retried separately.
+  }
+}
+
 async function readLimitedFormData(request, maxBytes) {
   if (!request.body) return { form: new FormData(), tooLarge: false };
 
@@ -315,6 +370,17 @@ export async function onRequestPost({ request, env }) {
       }
       return json(502, { error: "We could not send your enquiry. Please try again." });
     }
+
+    await sendEnquiryNotification(env, {
+      kind,
+      full_name: fullName,
+      email,
+      phone,
+      preferred_contact: preferredContact,
+      service_slug: kind === "quote" ? serviceSlug : "",
+      location: kind === "quote" ? location : "",
+      message,
+    });
 
     return json(201, { ok: true });
   } catch {
