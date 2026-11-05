@@ -15,10 +15,12 @@ does not publish changes to the production branch.
 
 ## Workers
 
-The website's production hosting target is Cloudflare Pages. The separate
-Workers Builds trigger is intentionally disabled until a Worker entry point,
-build command, and deployment target are explicitly configured. Do not use
-`wrangler preview` as a production deployment command.
+Cloudflare Pages is the only configured deployment target for this website.
+The separate Cloudflare Workers Builds configuration was removed because this
+repository does not contain a Worker deployment target. Do not recreate a
+Workers Builds trigger for this Pages-only project or use `wrangler preview` as
+a production deployment command.
 
 If a Worker is introduced later, configure and validate its own build and
-deployment pipeline independently of the Pages website.
+deployment pipeline independently of the Pages website. The Pages Git
+integration must remain the source of website builds and preview deployments.
