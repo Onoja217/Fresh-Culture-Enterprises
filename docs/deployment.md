@@ -16,10 +16,11 @@ does not publish changes to the production branch.
 ## Workers
 
 Cloudflare Pages is the only configured deployment target for this website.
-The separate Cloudflare Workers Builds configuration was removed because this
-repository does not contain a Worker deployment target. Do not recreate a
-Workers Builds trigger for this Pages-only project or use `wrangler preview` as
-a production deployment command.
+The separate Workers Builds configuration and its repository connection have
+been removed because this repository does not contain a Worker deployment
+target. Do not recreate a Workers Builds trigger or connection for this
+Pages-only project, and do not use `wrangler preview` as a production deploy
+command.
 
 If a Worker is introduced later, configure and validate its own build and
 deployment pipeline independently of the Pages website. The Pages Git
