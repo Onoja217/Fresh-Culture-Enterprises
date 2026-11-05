@@ -5,7 +5,7 @@
   "pages_build_output_dir": "./dist",
   "vars": {
     "SUPABASE_URL": "https://emtbvynxqlfqsmwhvbab.supabase.co",
-    "PRODUCTION_HOST": "freshcultureenterprises.pages.dev",
+    "PRODUCTION_HOST": "freshcultureenterprises.com.ng",
     "ENQUIRY_NOTIFICATION_TO": "freshcultureenterprises@gmail.com",
     "RESEND_NOTIFICATIONS_ENABLED": "false"
   }
