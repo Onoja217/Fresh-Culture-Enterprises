@@ -38,7 +38,7 @@ export const SERVICES: ServiceDefinition[] = [
     idealFor: ["Homeowners planning an extension or refurbishment", "Businesses fitting out new or existing premises", "Property owners improving rental or commercial units"],
     approach: ["Site assessment and clear scope of work", "Planned programme with defined milestones", "Safety-first site management and final inspection"],
     image: "https://images.pexels.com/photos/38706737/pexels-photo-38706737/free-photo-of-happy-construction-workers-on-scaffolding-in-abuja.jpeg?auto=compress&dpr=1&h=900&w=700",
-    imageAlt: "Multi-storey building under construction in an urban area with excavators and scaffolding",
+    imageAlt: "Construction workers wearing safety gear on scaffolding at a building site in Abuja",
     icon: Hammer,
     metaDescription:
       "Construction and renovation services in building construction, home and office renovation, structural works, fit-out and property improvements.",
@@ -89,7 +89,7 @@ export const SERVICES: ServiceDefinition[] = [
     idealFor: ["Offices and commercial premises needing regular cleaning", "Households preparing for guests or a move", "Property managers handling cleaning after tenants or works"],
     approach: ["Scope and schedule agreed before work starts", "Trained teams using appropriate cleaning methods", "Checklist-based final walkthrough"],
     image: "https://images.pexels.com/photos/5789363/pexels-photo-5789363.jpeg?auto=compress&dpr=1&h=900&w=700",
-    imageAlt: "Cleaning team in uniform cleaning a modern interior",
+    imageAlt: "Man in a work uniform sweeping debris beneath a concrete bridge in Nigeria",
     icon: SprayCan,
     metaDescription:
       "Office, commercial and residential cleaning, deep cleaning, post-construction cleaning, fumigation and sanitization services.",
@@ -115,7 +115,7 @@ export const SERVICES: ServiceDefinition[] = [
     idealFor: ["Commercial buildings with ongoing facility needs", "Property owners with multiple units", "Institutions requiring scheduled upkeep"],
     approach: ["Site inspection and maintenance schedule", "Qualified technicians for plumbing, electrical and HVAC work", "Service records for every visit"],
     image: "https://images.pexels.com/photos/36453960/pexels-photo-36453960/free-photo-of-portrait-of-an-african-engineer-in-safety-gear.jpeg?auto=compress&dpr=1&h=900&w=700",
-    imageAlt: "Technician servicing an air conditioning unit on a rooftop",
+    imageAlt: "African engineer wearing a hard hat and safety gear",
     icon: Building2,
     metaDescription:
       "Facility and property maintenance including routine and preventive maintenance, plumbing, electrical and HVAC services.",
@@ -140,7 +140,7 @@ export const SERVICES: ServiceDefinition[] = [
     idealFor: ["Homeowners needing practical repairs", "Offices needing quick fixes to keep operating", "Landlords preparing units between tenants"],
     approach: ["Clear assessment of the problem before work begins", "Tidy, respectful workmanship on site", "Confirmation the job is complete before we leave"],
     image: "https://images.pexels.com/photos/11321790/pexels-photo-11321790.jpeg?auto=compress&dpr=1&h=900&w=700",
-    imageAlt: "Skilled maintenance worker holding wrenches and tools",
+    imageAlt: "African construction worker wearing a safety helmet and protective gear",
     icon: Wrench,
     metaDescription:
       "Repair and general maintenance services including plumbing and electrical repairs, carpentry, painting and general fixing.",
