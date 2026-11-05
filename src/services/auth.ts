@@ -13,25 +13,63 @@ export async function signOutStaff(): Promise<void> {
   if (error) console.error("Staff sign-out failed", error);
 }
 
-export async function checkStaffAccess(userId: string): Promise<boolean> {
-  // RLS permits this insert only for the single approved email and only for auth.uid().
-  // ignoreDuplicates makes this safe to call on every session check.
-  const { error: claimError } = await supabase
-    .from("admin_users")
-    .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
-  if (claimError) {
-    console.error("Initial admin provisioning failed", claimError);
-    throw new Error("We could not confirm your access. Please try again.");
+export async function requestStaffPasswordReset(email: string): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/auth/confirm`,
+  });
+  if (error) {
+    console.error("Staff password reset request failed", error);
+    throw new Error("We could not send the reset email. Please try again later.");
   }
+}
 
-  const { data, error } = await supabase
+export async function updateStaffPassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error("Staff password update failed", error);
+    throw new Error("We could not update your password. Please request a new reset link.");
+  }
+}
+
+export async function checkStaffAccess(userId: string): Promise<boolean> {
+  // Read first so already-provisioned staff do not need INSERT permission.
+  // This is important because the bootstrap INSERT policy is intentionally
+  // limited to the single approved initial administrator.
+  const { data: existing, error: readError } = await supabase
     .from("admin_users")
     .select("user_id")
     .eq("user_id", userId)
     .maybeSingle();
-  if (error) {
-    console.error("Checking staff access failed", error);
+
+  if (readError) {
+    console.error("Checking staff access failed", readError);
     throw new Error("We could not confirm your access. Please try again.");
   }
-  return data !== null;
+  if (existing) return true;
+
+  // RLS allows only the approved initial administrator to self-claim.
+  // Every other authenticated user remains denied by the database policy.
+  const { error: claimError } = await supabase
+    .from("admin_users")
+    .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
+
+  if (claimError) {
+    if (claimError.code === "42501") return false;
+    console.error("Initial admin provisioning failed", claimError);
+    throw new Error("We could not confirm your access. Please try again.");
+  }
+
+  // Verify the claim through the same user-scoped SELECT policy before
+  // granting access to the dashboard.
+  const { data: claimed, error: verifyError } = await supabase
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (verifyError) {
+    console.error("Verifying staff access failed", verifyError);
+    throw new Error("We could not confirm your access. Please try again.");
+  }
+  return claimed !== null;
 }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Loader as Loader2 } from "lucide-react";
 import Logo from "../../components/Logo";
 import FormField from "../../components/forms/FormField";
@@ -10,6 +11,9 @@ import Seo from "../../components/Seo";
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const confirmationComplete = searchParams.get("confirmed") === "1";
+  const passwordUpdated = searchParams.get("passwordUpdated") === "1";
   const { status } = useStaffSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -45,6 +49,11 @@ export default function AdminLoginPage() {
           <Logo />
         </div>
         <h1 className="text-center text-2xl">Staff sign in</h1>
+        {(confirmationComplete || passwordUpdated) && (
+          <div role="status" className="mt-5 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            {confirmationComplete ? "Your email has been confirmed. You can now sign in." : "Your password has been updated. You can now sign in."}
+          </div>
+        )}
         <p className="mt-2 text-center text-sm text-neutral-600">Use the account provided by the administrator.</p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
@@ -78,6 +87,11 @@ export default function AdminLoginPage() {
             {submitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
+        <p className="mt-5 text-center text-sm">
+          <Link to="/admin/forgot-password" className="font-semibold text-primary-700 hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
       </div>
     </div>
   );
