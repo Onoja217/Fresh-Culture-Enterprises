@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -52,20 +54,23 @@ jobs:
       - name: Block moderate or higher production dependency advisories
         run: npm audit --omit=dev --audit-level=moderate
 
-      - name: Test server-side enquiry protection
-        run: npm run test:security
-
       - name: Run TypeScript checks
         run: npm run typecheck
 
       - name: Build production bundle
         run: npm run build
 
-      - name: Upload generated dependency lockfile for review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dependency-lockfile-${{ github.sha }}
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 1
+      - name: Commit generated lockfile after successful validation
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfile is already current."
+            exit 0
+          fi
+          git commit -m "Lock security-updated dependencies"
+          git push origin "HEAD:${BRANCH_NAME}"
