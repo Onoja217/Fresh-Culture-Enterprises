@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, CalendarCheck, ShieldCheck } from "lucide-react";
 
 const HERO_IMAGE =
-  "https://images.pexels.com/photos/38706737/pexels-photo-38706737/free-photo-of-happy-construction-workers-on-scaffolding-in-abuja.jpeg?auto=compress&dpr=1&h=1600&w=2400";
+  "https://images.pexels.com/photos/35340757/pexels-photo-35340757/free-photo-of-road-construction-crew-working-outdoors.jpeg?auto=compress&dpr=1&h=1600&w=2400";
 
 const TRUST_ITEMS = [
   { label: "Professional Workmanship", icon: BadgeCheck },
@@ -15,7 +15,7 @@ export default function HeroSection() {
     <section className="relative isolate flex min-h-[calc(100svh-5rem)] items-center overflow-hidden bg-primary-900">
       <img
         src={HERO_IMAGE}
-        alt="Nigerian construction workers wearing safety gear on a building site in Abuja"
+        alt="Construction workers wearing safety gear at a roadwork site in Lagos, Nigeria"
         width={2000}
         height={1333}
         fetchPriority="high"
