@@ -136,7 +136,7 @@ jobs:
               raise SystemExit("Refusing restore: no CREATE ROLE statements remain")
           Path(sys.argv[2]).write_text(output)
           print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
-                    PY
+          PY
 
           # Guard the actual restore input: no restricted parameter statement
           # may survive, and role identity/grant statements must remain present.
