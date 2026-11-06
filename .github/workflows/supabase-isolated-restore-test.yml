@@ -127,7 +127,7 @@ jobs:
                   skipped.append(statement)
               else:
                   kept.append(statement)
-          tail = source[source.rfind(";") + 1:] if source.rstrip().endswith(";") else ""
+          tail = source[source.rfind(";") + 1:]
           if tail.strip():
               if re.search(r"\blog_min_messages\b", tail, flags=re.IGNORECASE):
                   raise SystemExit("Refusing restore: unterminated statement contains log_min_messages")
