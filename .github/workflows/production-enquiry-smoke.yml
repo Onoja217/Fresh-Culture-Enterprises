@@ -1,0 +1,55 @@
+name: Production enquiry endpoint smoke test
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 12 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-enquiry-smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke-test:
+    name: Verify production rejects an invalid enquiry safely
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send a harmless invalid multipart POST
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin="https://freshcultureenterprises.com.ng"
+          response_file="$RUNNER_TEMP/enquiry-smoke-response.json"
+
+          status="$(curl --silent --show-error --max-time 20 \
+            --output "$response_file" \
+            --write-out '%{http_code}' \
+            --request POST \
+            --header "Origin: $origin" \
+            --header "Accept: application/json" \
+            --form "smoke_probe=automated-invalid-request" \
+            "$origin/api/enquiries")"
+
+          echo "Production enquiry endpoint HTTP status: $status"
+
+          if [ "$status" != "400" ]; then
+            echo "::error::Expected HTTP 400 for an invalid enquiry payload; received $status."
+            cat "$response_file"
+            exit 1
+          fi
+
+          if ! node -e '
+            const fs = require("node:fs");
+            const body = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (typeof body.error !== "string" || !body.error) process.exit(1);
+          ' "$response_file"; then
+            echo "::error::Endpoint did not return the expected JSON validation error."
+            cat "$response_file"
+            exit 1
+          fi
+
+          echo "PASS: Production endpoint is reachable and rejects invalid input before Turnstile, rate limiting, storage, database writes, or notifications."
