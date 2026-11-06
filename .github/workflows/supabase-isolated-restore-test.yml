@@ -1,0 +1,188 @@
+name: Isolated Supabase backup restore test
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: GitHub Actions run ID that produced the encrypted backup artifact
+        required: true
+        type: string
+        default: "42221733186"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: fresh-culture-isolated-restore
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    name: Restore encrypted backup into disposable local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+      BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate restore inputs and secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::backup_run_id must be numeric"; exit 1; }
+          [[ -n "$BACKUP_ENCRYPTION_PASSPHRASE" ]] || { echo "::error::Missing BACKUP_ENCRYPTION_PASSPHRASE"; exit 1; }
+          [[ "${#BACKUP_ENCRYPTION_PASSPHRASE}" -ge 24 ]] || { echo "::error::Backup passphrase is shorter than the configured minimum"; exit 1; }
+
+      - name: Download the selected encrypted backup artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: fresh-culture-supabase-backup-${{ inputs.backup_run_id }}
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/backup-artifact
+
+      - name: Verify checksum, decrypt and inspect backup bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifact_dir="$RUNNER_TEMP/backup-artifact"
+          restore_dir="$RUNNER_TEMP/fresh-culture-restore"
+          encrypted="$artifact_dir/fresh-culture-backup.tar.gz.gpg"
+          checksum="$encrypted.sha256"
+          archive="$RUNNER_TEMP/fresh-culture-backup.tar.gz"
+          mkdir -p "$restore_dir"
+
+          test -s "$encrypted" && test -s "$checksum"
+          (cd "$artifact_dir" && sha256sum -c "$(basename "$checksum")")
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
+            --output "$archive" --decrypt "$encrypted"
+          tar -xzf "$archive" -C "$restore_dir"
+
+          for file in manifest.txt roles.sql schema.sql data.sql; do
+            test -s "$restore_dir/$file" || { echo "::error::Backup bundle missing $file"; exit 1; }
+          done
+          grep -Fx "project_ref=emtbvynxqlfqsmwhvbab" "$restore_dir/manifest.txt" >/dev/null || {
+            echo "::error::Backup manifest does not match the expected Fresh Culture source project"; exit 1;
+          }
+          echo "Verified encrypted artifact, checksum, decryption, archive structure and source project manifest."
+          echo "Backup scope:"
+          grep -E '^(scope|excluded)=' "$restore_dir/manifest.txt"
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.79.0
+
+      - name: Start isolated disposable Supabase stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase --version
+          supabase start --exclude studio,mailpit,edge-runtime,logflare,vector,supavisor
+
+      - name: Restore roles, schema and application data
+        shell: bash
+        run: |
+          set -euo pipefail
+          restore_dir="$RUNNER_TEMP/fresh-culture-restore"
+          db_container="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
+          test -n "$db_container" || { echo "::error::Disposable Supabase database container not found"; exit 1; }
+
+          # Supabase documents revoking target default grants before schema restore.
+          docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;"
+
+          # The target is the local Supabase container only. No production URL,
+          # database password, access token or production connection is configured.
+          for file in roles.sql schema.sql data.sql; do
+            echo "::group::Restore $file into disposable local database"
+            docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$restore_dir/$file"
+            echo "::endgroup::"
+          done
+
+      - name: Verify restored schema, RLS, functions and data
+        shell: bash
+        run: |
+          set -euo pipefail
+          db_container="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+            required_table text;
+            missing_tables text[] := ARRAY[]::text[];
+            required_tables text[] := ARRAY[
+              'admin_users', 'enquiries', 'projects', 'testimonials', 'site_settings'
+            ];
+          BEGIN
+            FOREACH required_table IN ARRAY required_tables LOOP
+              IF to_regclass('public.' || required_table) IS NULL THEN
+                missing_tables := array_append(missing_tables, required_table);
+              END IF;
+            END LOOP;
+            IF cardinality(missing_tables) > 0 THEN
+              RAISE EXCEPTION 'Restore is missing required public tables: %', missing_tables;
+            END IF;
+
+            IF (SELECT count(*) FROM public.site_settings) < 9 THEN
+              RAISE EXCEPTION 'Expected all nine baseline company settings to be restored';
+            END IF;
+
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_proc p
+              JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname = 'public' AND p.proname = 'is_admin'
+            ) THEN
+              RAISE EXCEPTION 'Restored function public.is_admin() is missing';
+            END IF;
+
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_proc p
+              JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname = 'public' AND p.proname = 'consume_enquiry_ip_rate_limit'
+            ) THEN
+              RAISE EXCEPTION 'Restored function public.consume_enquiry_ip_rate_limit(text) is missing';
+            END IF;
+
+            IF EXISTS (
+              SELECT 1
+              FROM pg_class c
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public'
+                AND c.relname = ANY(required_tables)
+                AND c.relkind = 'r'
+                AND NOT c.relrowsecurity
+            ) THEN
+              RAISE EXCEPTION 'One or more restored application tables do not have RLS enabled';
+            END IF;
+          END
+          $$;
+
+          SELECT 'admin_users' AS table_name, count(*) AS restored_rows FROM public.admin_users
+          UNION ALL SELECT 'enquiries', count(*) FROM public.enquiries
+          UNION ALL SELECT 'projects', count(*) FROM public.projects
+          UNION ALL SELECT 'testimonials', count(*) FROM public.testimonials
+          UNION ALL SELECT 'site_settings', count(*) FROM public.site_settings
+          ORDER BY table_name;
+
+          SELECT n.nspname AS schema_name, count(*) AS restored_tables
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE c.relkind IN ('r', 'p')
+            AND n.nspname IN ('public', 'private')
+          GROUP BY n.nspname
+          ORDER BY n.nspname;
+          SQL
+
+          echo "PASS: encrypted backup restored into isolated local Supabase; required tables, RLS, functions and row counts verified."
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        run: supabase stop --no-backup
