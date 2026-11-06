@@ -123,24 +123,24 @@ jobs:
           # can emit ALTER ROLE or ALTER USER settings, plus standalone SET.
           parameter = r'"?log_min_messages"?'
           restricted = re.compile(
-              rf"(?ims)^[ \\t]*(?:SET(?:[ \\t]+SESSION)?[ \\t]+{parameter}\\b"
-              rf"|ALTER[ \\t]+(?:ROLE|USER)\\b(?:(?!;)[\\s\\S])*?\\bSET[ \\t]+{parameter}\\b)"
-              r"(?:(?!;)[\\s\\S])*?;"
+              rf"(?ims)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+{parameter}\b"
+              rf"|ALTER[ \t]+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET[ \t]+{parameter}\b)"
+              r"(?:(?!;)[\s\S])*?;"
           )
           skipped = restricted.findall(source)
           output = restricted.sub("", source)
 
           # Validate active SET clauses only; mentions in comments or metadata
           # are not executable parameter changes.
-          uncommented = re.sub(r"(?m)^[ \\t]*--[^\\n]*", "", output)
-          uncommented = re.sub(r"/\\*[\\s\\S]*?\\*/", "", uncommented)
+          uncommented = re.sub(r"(?m)^[ \t]*--[^\n]*", "", output)
+          uncommented = re.sub(r"/\*[\s\S]*?\*/", "", uncommented)
           active_parameter = re.compile(
-              rf"(?im)^[ \\t]*(?:SET(?:[ \\t]+SESSION)?[ \\t]+{parameter}\\b"
-              rf"|ALTER[ \\t]+(?:ROLE|USER)\\b(?:(?!;)[\\s\\S])*?\\bSET[ \\t]+{parameter}\\b)"
+              rf"(?im)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+{parameter}\b"
+              rf"|ALTER[ \t]+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET[ \t]+{parameter}\b)"
           )
           if active_parameter.search(uncommented):
               raise SystemExit("Refusing restore: active log_min_messages setting remains")
-          if not re.search(r"(?im)^[ \\t]*CREATE[ \\t]+ROLE\\b", uncommented):
+          if not re.search(r"(?im)^[ \t]*CREATE[ \t]+ROLE\b", uncommented):
               raise SystemExit("Refusing restore: no CREATE ROLE statements remain")
           Path(sys.argv[2]).write_text(output)
           print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
