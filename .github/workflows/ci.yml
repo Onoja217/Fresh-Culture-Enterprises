@@ -55,5 +55,8 @@ jobs:
       - name: Test server-side enquiry protection
         run: npm run test:security
 
+      - name: Test isolated restore role SQL filter
+        run: python3 tests/restore-role-dump-filter.test.py
+
       - name: Build production bundle
         run: npm run build
