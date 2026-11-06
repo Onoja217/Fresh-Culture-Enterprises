@@ -53,6 +53,22 @@ jobs:
       - name: Link production project
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
 
+      - name: Enable migration discovery for this read-only preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Local recovery tests disable automatic migration startup. Re-enable
+          # migration discovery only in this CI checkout so remote dry-run sees
+          # the pending files; this does not apply SQL or alter hosted config.
+          awk '
+            $0 == "[db.migrations]" { in_migrations=1; print; next }
+            substr($0,1,1) == "[" { in_migrations=0 }
+            in_migrations && $0 == "enabled = false" { print "enabled = true"; next }
+            { print }
+          ' supabase/config.toml > "$RUNNER_TEMP/supabase-config.toml"
+          cp "$RUNNER_TEMP/supabase-config.toml" supabase/config.toml
+          grep -F -A2 '[db.migrations]' supabase/config.toml
+
       - name: Check pending migrations without applying them
         shell: bash
         run: |

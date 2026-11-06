@@ -1,6 +1,5 @@
 import { supabase } from "../lib/supabase";
 import type { Enquiry, EnquiryStatus } from "../types/database";
-import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES } from "../lib/validation";
 
 export interface NewEnquiry {
   kind: "quote" | "contact";
@@ -11,39 +10,38 @@ export interface NewEnquiry {
   location: string | null;
   message: string;
   preferred_contact: string;
-  attachment_path: string | null;
-}
-
-const ATTACHMENT_EXTENSIONS: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "application/pdf": "pdf",
-};
-
-export async function uploadEnquiryAttachment(file: File): Promise<string> {
-  if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type) || file.size > MAX_ATTACHMENT_BYTES) {
-    throw new Error("The attachment is not an accepted file type or size.");
-  }
-  const path = `${crypto.randomUUID()}.${ATTACHMENT_EXTENSIONS[file.type]}`;
-  const { error } = await supabase.storage.from("enquiry-attachments").upload(path, file, {
-    contentType: file.type,
-    upsert: false,
-  });
-  if (error) {
-    console.error("Attachment upload failed", error);
-    throw new Error("We could not upload your attachment. Please try again or send it by email.");
-  }
-  return path;
+  attachment: File | null;
+  turnstile_token: string;
+  company_website: string;
 }
 
 export async function submitEnquiry(enquiry: NewEnquiry): Promise<void> {
-  const { error } = await supabase.from("enquiries").insert({ ...enquiry, status: "new" });
-  if (!error) return;
-  console.error("Enquiry submission failed", error);
-  if (error.code === "P0001") {
-    throw new Error("You have sent several enquiries recently. Please wait a while before sending another.");
+  const body = new FormData();
+  body.set("kind", enquiry.kind);
+  body.set("full_name", enquiry.full_name);
+  body.set("email", enquiry.email);
+  body.set("phone", enquiry.phone);
+  body.set("service_slug", enquiry.service_slug ?? "");
+  body.set("location", enquiry.location ?? "");
+  body.set("message", enquiry.message);
+  body.set("preferred_contact", enquiry.preferred_contact);
+  body.set("turnstile_token", enquiry.turnstile_token);
+  body.set("company_website", enquiry.company_website);
+  if (enquiry.attachment) body.set("attachment", enquiry.attachment);
+
+  const response = await fetch("/api/enquiries", {
+    method: "POST",
+    body,
+    headers: { accept: "application/json" },
+  });
+  const result = await response.json().catch(() => ({}));
+  if (response.ok) return;
+
+  if (typeof result.error === "string") throw new Error(result.error);
+  if (response.status === 429) {
+    throw new Error("Too many recent enquiries. Please wait before trying again.");
   }
+  console.error("Enquiry submission failed", response.status);
   throw new Error("We could not send your enquiry. Please check your details and try again.");
 }
 

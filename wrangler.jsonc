@@ -3,5 +3,10 @@
   "name": "fresh-culture-enterprises",
   "compatibility_date": "2026-11-02",
   "pages_build_output_dir": "./dist",
-  "previews": {}
+  "vars": {
+    "SUPABASE_URL": "https://emtbvynxqlfqsmwhvbab.supabase.co",
+    "PRODUCTION_HOST": "freshcultureenterprises.com.ng",
+    "ENQUIRY_NOTIFICATION_TO": "freshcultureenterprises@gmail.com",
+    "RESEND_NOTIFICATIONS_ENABLED": "false"
+  }
 }

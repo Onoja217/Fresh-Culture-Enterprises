@@ -16,7 +16,7 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const ALLOWED_ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PHONE_PATTERN = /^[0-9+()\-\s]+$/;
+const PHONE_PATTERN = /^[0-9+() -]+$/;
 
 export const SERVICE_OPTIONS: { value: ServiceSlug; label: string }[] = [
   { value: "construction-renovation", label: "Construction & Renovation" },

@@ -42,7 +42,7 @@ jobs:
             console.log("Dependency vulnerability counts:", JSON.stringify(report.metadata?.vulnerabilities || {}));
             for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
               const via = (item.via || []).map((entry) => typeof entry === "string" ? entry : entry.title).join("; ");
-              console.log(`${item.severity.toUpperCase()} ${name} range=${item.range} direct=${item.isDirect} via=${via}`);
+              console.log(`${item.severity.toUpperCase()} ${name} range=${item.range} direct=${item.isDirect} fixAvailable=${JSON.stringify(item.fixAvailable)} via=${via}`);
             }
           '
 
@@ -51,6 +51,9 @@ jobs:
 
       - name: Run TypeScript checks
         run: npm run typecheck
+
+      - name: Test server-side enquiry protection
+        run: npm run test:security
 
       - name: Build production bundle
         run: npm run build

@@ -19,10 +19,17 @@ The `VITE_*` prefix means values are embedded in the public browser bundle. The 
 2. Confirm the deployed Supabase URL and anon key point to the intended production project.
 3. Apply migrations through the approved Supabase deployment process, then verify RLS and grants against the live project. In particular, test that anonymous users cannot read enquiries or private attachments, and cannot modify projects, testimonials, or site settings.
 4. Verify that only explicitly allowlisted staff accounts can read or change admin data. Test with an ordinary authenticated account as well as an anonymous session.
-5. Test the private `enquiry-attachments` bucket: anonymous upload is currently permitted for a single flat object name, while reads are staff-only. Verify the 10 MB and MIME restrictions in the live bucket. Review storage usage and cleanup of abandoned uploads.
-6. Add server-side bot protection and abuse controls before relying on the public enquiry form. The current honeypot and minimum-fill-time checks are client-side and can be bypassed. The database trigger limits by email address, which does not prevent abuse using rotating addresses. Prefer a server-side submission endpoint or Supabase Edge Function with verified CAPTCHA/Turnstile tokens and request-level rate limiting. Keep verification secrets server-side.
-7. Confirm backups, retention, alerting, and a process for responding to data-access or security incidents.
-8. Run a browser/mobile smoke test of public pages, quote submission, staff login, staff-only views, and private attachment access.
+5. Configure the Cloudflare Pages Function secrets `SUPABASE_SECRET_KEY`, `TURNSTILE_SECRET_KEY`, and `ENQUIRY_RATE_LIMIT_SECRET` for production. Configure the public build variable `VITE_TURNSTILE_SITE_KEY` for production. The Wrangler config binds the non-secret `SUPABASE_URL` and `PRODUCTION_HOST` for Pages Functions. The Function fails closed unless the request hostname exactly matches `freshcultureenterprises.com.ng`, preventing preview deployments and the `www` alias from writing to the production database. Confirm the canonical production hostname before enabling the Function. Keep preview enquiry submission disabled unless a separate isolated test backend is introduced. No service-role or secret API key may use a `VITE_` prefix.
+6. The enquiry form now submits multipart data to the same-origin `/api/enquiries` Pages Function. The function validates fields and file signatures, verifies Turnstile server-side (including hostname and action), applies a 20-request/hour IP limit using the Cloudflare-provided `CF-Connecting-IP` header, and writes enquiries using the server-only service-role key. Anonymous and ordinary authenticated browser roles have no direct `INSERT` privilege on `public.enquiries`, so PostgREST cannot bypass the verification endpoint. The database trigger separately limits normalized email addresses to five per hour. Keep all three server secrets encrypted in Cloudflare Pages; never expose them in browser bundles or Git.
+7. The private `enquiry-attachments` bucket must not allow direct anonymous uploads. The recovery SQL removes the public upload policy; only the verified Pages Function uploads after CAPTCHA and rate-limit checks. Verify 10 MB and MIME restrictions in the live bucket. The Function deletes an uploaded object if the enquiry insert fails. Review the pseudonymous IP-rate-limit table's two-day retention and storage usage.
+8. Enable Supabase Auth leaked-password protection in project Auth settings and verify the Security Advisor warning clears.
+9. Confirm backups, retention, alerting, and a process for responding to data-access or security incidents.
+10. Run a browser/mobile smoke test of public pages, quote submission with and without attachments, staff login, staff-only views, and private attachment access.
+
+
+## Dependency audit
+
+CI reports the full dependency advisory tree for visibility and enforces `npm audit --omit=dev --audit-level=moderate` as a release gate. That production dependency gate passed on the latest reviewed PR head. The full-tree report is informational and may include development/build-tool advisories; review those separately when upgrading the toolchain. Do not treat a successful production-only audit as proof that every development dependency is advisory-free.
 
 ## Current repository safeguards
 
@@ -32,4 +39,4 @@ The `VITE_*` prefix means values are embedded in the public browser bundle. The 
 
 ## Deployment boundary
 
-No hosting provider, production domain, production Supabase project, or production secrets are configured by this repository change. Do not deploy or apply database changes solely because CI passes. Complete the release checks above against the actual production environment first.
+This PR declares the non-secret production hostname and Supabase URL in Wrangler configuration, but it does not configure encrypted Cloudflare secrets, deploy the Pages Function to production, or apply production SQL. Do not deploy or apply database changes solely because CI passes. Complete the release checks above against the actual production environment first.

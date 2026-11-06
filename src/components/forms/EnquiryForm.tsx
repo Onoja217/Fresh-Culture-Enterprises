@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { CircleCheck as CheckCircle2, Loader as Loader2, Paperclip } from "lucide-react";
 import FormField, { describedBy } from "./FormField";
 import {
@@ -8,9 +8,41 @@ import {
   type EnquiryFormErrors,
   type EnquiryFormValues,
 } from "../../lib/validation";
-import { submitEnquiry, uploadEnquiryAttachment } from "../../services/enquiries";
+import { submitEnquiry } from "../../services/enquiries";
 
-const MIN_FILL_TIME_MS = 3000;
+interface TurnstileOptions {
+  sitekey: string;
+  action: string;
+  callback: (token: string) => void;
+  "expired-callback": () => void;
+  "error-callback": () => void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: HTMLElement, options: TurnstileOptions) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
+    };
+    turnstileLoadPromise?: Promise<void>;
+  }
+}
+
+function loadTurnstile(): Promise<void> {
+  if (window.turnstile) return Promise.resolve();
+  if (window.turnstileLoadPromise) return window.turnstileLoadPromise;
+  window.turnstileLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Turnstile could not be loaded."));
+    document.head.appendChild(script);
+  });
+  return window.turnstileLoadPromise;
+}
 
 const EMPTY_VALUES: EnquiryFormValues = {
   full_name: "",
@@ -35,11 +67,47 @@ export default function EnquiryForm({ kind, initialService = "" }: EnquiryFormPr
   const [attachment, setAttachment] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileLoadError, setTurnstileLoadError] = useState(false);
+  const turnstileContainer = useRef<HTMLDivElement>(null);
+  const turnstileWidget = useRef<string | null>(null);
+  const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
   const [errors, setErrors] = useState<EnquiryFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [state, setState] = useState<SubmitState>("idle");
-  const openedAt = useRef(Date.now());
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!turnstileSiteKey || state === "success" || !turnstileContainer.current) return;
+    let cancelled = false;
+
+    void loadTurnstile()
+      .then(() => {
+        if (cancelled || !turnstileContainer.current || !window.turnstile) return;
+        turnstileWidget.current = window.turnstile.render(turnstileContainer.current, {
+          sitekey: turnstileSiteKey,
+          action: "enquiry",
+          callback: (token) => {
+            setTurnstileToken(token);
+            setTurnstileLoadError(false);
+          },
+          "expired-callback": () => setTurnstileToken(""),
+          "error-callback": () => {
+            setTurnstileToken("");
+            setTurnstileLoadError(true);
+          },
+        });
+      })
+      .catch(() => setTurnstileLoadError(true));
+
+    return () => {
+      cancelled = true;
+      if (turnstileWidget.current && window.turnstile) {
+        window.turnstile.remove(turnstileWidget.current);
+        turnstileWidget.current = null;
+      }
+    };
+  }, [turnstileSiteKey, state]);
 
   const setField = (field: keyof EnquiryFormValues) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setValues((previous) => ({ ...previous, [field]: event.target.value }));
@@ -52,7 +120,8 @@ export default function EnquiryForm({ kind, initialService = "" }: EnquiryFormPr
     if (fileInput.current) fileInput.current.value = "";
     setErrors({});
     setFormError(null);
-    openedAt.current = Date.now();
+    setTurnstileToken("");
+    if (turnstileWidget.current) window.turnstile?.reset(turnstileWidget.current);
     setState("idle");
   };
 
@@ -69,15 +138,13 @@ export default function EnquiryForm({ kind, initialService = "" }: EnquiryFormPr
     setFormError(null);
     if (Object.keys(validation).length > 0) return;
 
-    const isSpam = honeypot.trim() !== "" || Date.now() - openedAt.current < MIN_FILL_TIME_MS;
-    if (isSpam) {
-      setState("success");
+    if (!turnstileSiteKey || !turnstileToken) {
+      setFormError("Please complete the security check before sending your enquiry.");
       return;
     }
 
     setState("submitting");
     try {
-      const attachmentPath = isQuote && attachment ? await uploadEnquiryAttachment(attachment) : null;
       await submitEnquiry({
         kind,
         full_name: values.full_name.trim(),
@@ -87,11 +154,15 @@ export default function EnquiryForm({ kind, initialService = "" }: EnquiryFormPr
         location: isQuote ? values.location.trim() : null,
         message: values.message.trim(),
         preferred_contact: values.preferred_contact,
-        attachment_path: attachmentPath,
+        attachment,
+        turnstile_token: turnstileToken,
+        company_website: honeypot,
       });
       setState("success");
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      setTurnstileToken("");
+      if (turnstileWidget.current) window.turnstile?.reset(turnstileWidget.current);
       setState("idle");
     }
   };
@@ -293,9 +364,26 @@ export default function EnquiryForm({ kind, initialService = "" }: EnquiryFormPr
         )}
       </div>
 
+      <div className="space-y-2">
+        {turnstileSiteKey ? (
+          <>
+            <div ref={turnstileContainer} aria-label="Security verification" />
+            {turnstileLoadError && (
+              <p role="alert" className="text-sm font-medium text-error-700">
+                Security verification could not load. Please refresh the page or contact us directly.
+              </p>
+            )}
+          </>
+        ) : (
+          <p role="alert" className="text-sm font-medium text-error-700">
+            Secure enquiry verification is not configured. Please contact us by phone or email.
+          </p>
+        )}
+      </div>
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-neutral-500">Fields marked * are required.</p>
-        <button type="submit" className="btn-navy w-full sm:w-auto sm:min-w-[220px]" disabled={submitting}>
+        <button type="submit" className="btn-navy w-full sm:w-auto sm:min-w-[220px]" disabled={submitting || !turnstileSiteKey || !turnstileToken}>
           {submitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

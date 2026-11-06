@@ -1,0 +1,267 @@
+name: Supabase recovery SQL tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/database-recovery/**"
+      - "supabase/config.toml"
+      - "supabase/migrations/**"
+      - ".github/workflows/supabase-recovery-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-recovery-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  disposable-supabase-tests:
+    name: Disposable PostgreSQL, RLS and Storage tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@v4
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.79.0
+
+      - name: Start disposable local Supabase stack
+        run: |
+          supabase --version
+          supabase start --exclude studio,mailpit,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta
+
+      - name: Apply only the six migrations recorded in production
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
+          test -n "$DB_CONTAINER"
+          for migration in \
+            supabase/migrations/20261102095255_create_admin_users_allowlist.sql \
+            supabase/migrations/20261102095306_optimize_admin_users_rls_policy.sql \
+            supabase/migrations/20261102095952_secure_initial_admin_self_claim.sql \
+            supabase/migrations/20261102100048_replace_admin_definer_bootstrap_with_rls.sql \
+            supabase/migrations/20261102100305_optimize_initial_admin_claim_rls.sql \
+            supabase/migrations/20261102100637_restore_initial_admin_claim_after_least_privilege.sql
+          do
+            echo "::group::Apply recorded migration $migration"
+            docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$migration"
+            echo "::endgroup::"
+          done
+
+      - name: Reconcile disposable migration history and apply committed forward migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The six admin versions are already recorded in production.
+          # Leave the three older versions pending so --include-all executes
+          # their now-empty compatibility files before applying the forward fix.
+          supabase migration repair 20261102095255 20261102095306 20261102095952 \
+            20261102100048 20261102100305 20261102100637 --local --status applied
+          supabase migration up --local --include-all
+          supabase migration list --local
+
+      - name: Run timestamp, public RLS, authenticated authorization and Storage regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            < docs/database-recovery/tests/enquiry-rate-limit.test.sql
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            < docs/database-recovery/tests/rls-storage.test.sql
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            < docs/database-recovery/tests/authenticated-authorization.test.sql
+
+      - name: Exercise Storage HTTP upload, download and listing authorization
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          API_URL="${API_URL:-${SUPABASE_URL:-}}"
+          ANON_KEY="${ANON_KEY:-${SUPABASE_ANON_KEY:-}}"
+          SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:-${SUPABASE_SERVICE_ROLE_KEY:-}}"
+          test -n "$API_URL" && test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY"
+
+          DB_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
+          test -n "$DB_CONTAINER"
+
+          create_user() {
+            local email="$1"
+            local password="$2"
+            local status
+            status="$(curl --silent --show-error -o /tmp/create-user-response.json -w '%{http_code}' \
+              "$API_URL/auth/v1/admin/users" \
+              -H "apikey: $ANON_KEY" \
+              -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" \
+              -d "$(jq -n --arg email "$email" --arg password "$password" \
+                '{email:$email,password:$password,email_confirm:true}')")"
+            if [[ "$status" != "200" && "$status" != "201" ]]; then
+              echo "Auth admin-user creation failed for a disposable test user: HTTP $status" >&2
+              cat /tmp/create-user-response.json >&2
+              return 1
+            fi
+            cat /tmp/create-user-response.json
+          }
+
+          admin_user="$(create_user "storage-admin@example.test" "Local-Test-Admin-Password-123!")"
+          admin_id="$(jq -r '.id' <<< "$admin_user")"
+          test -n "$admin_id" && test "$admin_id" != "null"
+          docker exec "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c "INSERT INTO public.admin_users (user_id) VALUES ('$admin_id')"
+
+          member_user="$(create_user "storage-member@example.test" "Local-Test-Member-Password-123!")"
+          member_id="$(jq -r '.id' <<< "$member_user")"
+          test -n "$member_id" && test "$member_id" != "null"
+
+          password_token() {
+            local email="$1"
+            local password="$2"
+            local status
+            status="$(curl --silent --show-error -o /tmp/password-token-response.json -w '%{http_code}' \
+              "$API_URL/auth/v1/token?grant_type=password" \
+              -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
+              -d "$(jq -n --arg email "$email" --arg password "$password" \
+                '{email:$email,password:$password}')")"
+            if [[ "$status" != "200" ]]; then
+              echo "Auth password-token request failed for a disposable test user: HTTP $status"
+              cat /tmp/password-token-response.json
+              return 1
+            fi
+            jq -r '.access_token' /tmp/password-token-response.json
+          }
+
+          admin_token="$(password_token "storage-admin@example.test" "Local-Test-Admin-Password-123!")"
+          member_token="$(password_token "storage-member@example.test" "Local-Test-Member-Password-123!")"
+          test -n "$admin_token" && test "$admin_token" != "null"
+          test -n "$member_token" && test "$member_token" != "null"
+
+          expect_denied() {
+            local label="$1"
+            local status="$2"
+            case "$status" in
+              400|401|403|404) echo "$label correctly denied (HTTP $status)" ;;
+              *) echo "::error::$label should be denied, got HTTP $status"; exit 1 ;;
+            esac
+          }
+
+          # Public visitors cannot bypass the Pages Function and Turnstile with direct PostgREST inserts.
+          anonymous_insert="$(curl --silent --show-error -o /tmp/anonymous-enquiry-insert.json -w '%{http_code}' \
+            -X POST "$API_URL/rest/v1/enquiries" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"kind":"contact","full_name":"CI Anonymous","email":"ci-anonymous@example.test","phone":"+2348000000000","message":"This direct public insert must be rejected.","preferred_contact":"email","status":"new"}')"
+          expect_denied "Anonymous direct enquiry insert" "$anonymous_insert"
+
+          # Direct anonymous uploads are closed; only the verified server endpoint's service role uploads.
+          anonymous_upload="$(curl --silent --show-error -o /tmp/anonymous-attachment-upload.json -w '%{http_code}' \
+            -X POST "$API_URL/storage/v1/object/enquiry-attachments/ci-http-attachment.pdf" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+            -H "Content-Type: application/pdf" \
+            --data-binary '%PDF-1.4 local storage policy test')"
+          expect_denied "Anonymous private attachment upload" "$anonymous_upload"
+
+          upload_status="$(curl --silent --show-error -o /tmp/attachment-upload.json -w '%{http_code}' \
+            -X POST "$API_URL/storage/v1/object/enquiry-attachments/ci-http-attachment.pdf" \
+            -H "apikey: $SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/pdf" \
+            --data-binary '%PDF-1.4 local storage policy test')"
+          case "$upload_status" in 200|201) ;; *) cat /tmp/attachment-upload.json; echo "::error::Server-side attachment upload failed: HTTP $upload_status"; exit 1 ;; esac
+
+          server_insert="$(curl --silent --show-error -o /tmp/server-enquiry-insert.json -w '%{http_code}' \
+            -X POST "$API_URL/rest/v1/enquiries" \
+            -H "apikey: $SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" -H "Prefer: return=minimal" \
+            -d '{"kind":"contact","full_name":"CI Server Endpoint","email":"ci-server-endpoint@example.test","phone":"+2348000000000","message":"Server role insert authorization regression fixture.","preferred_contact":"email","status":"new"}')"
+          test "$server_insert" = "201" || { cat /tmp/server-enquiry-insert.json; echo "::error::Server-side enquiry insert failed: HTTP $server_insert"; exit 1; }
+
+          # Private attachment must not be downloadable anonymously, but must be downloadable by an admin.
+          anonymous_download="$(curl --silent --show-error -o /tmp/anonymous-download.bin -w '%{http_code}' \
+            "$API_URL/storage/v1/object/enquiry-attachments/ci-http-attachment.pdf" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY")"
+          expect_denied "Anonymous private attachment download" "$anonymous_download"
+
+          admin_download="$(curl --silent --show-error -o /tmp/admin-download.bin -w '%{http_code}' \
+            "$API_URL/storage/v1/object/enquiry-attachments/ci-http-attachment.pdf" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $admin_token")"
+          test "$admin_download" = "200" || { echo "::error::Admin private attachment download failed: HTTP $admin_download"; exit 1; }
+
+          # The application creates a short-lived signed URL for staff attachment access.
+          signed_status="$(curl --silent --show-error -o /tmp/signed-url-response.json -w '%{http_code}' \
+            -X POST "$API_URL/storage/v1/object/sign/enquiry-attachments/ci-http-attachment.pdf" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $admin_token" \
+            -H "Content-Type: application/json" -d '{"expiresIn":300}')"
+          if [[ "$signed_status" != "200" ]]; then
+            cat /tmp/signed-url-response.json
+            echo "::error::Admin signed attachment URL creation failed: HTTP $signed_status"
+            exit 1
+          fi
+          signed_path="$(jq -r '.signedURL // empty' /tmp/signed-url-response.json)"
+          test -n "$signed_path" || { cat /tmp/signed-url-response.json; echo "::error::Admin response did not contain signedURL"; exit 1; }
+          if [[ "$signed_path" = http* ]]; then
+            signed_url="$signed_path"
+          elif [[ "$signed_path" = /storage/v1/* ]]; then
+            signed_url="$API_URL$signed_path"
+          else
+            signed_url="$API_URL/storage/v1$signed_path"
+          fi
+          # Keep the token out of logs; report the HTTP body when signed access fails.
+          signed_download="$(curl --silent --show-error -o /tmp/signed-download-response.bin -w '%{http_code}' "$signed_url" -H "apikey: $ANON_KEY")"
+          if [[ "$signed_download" != "200" ]]; then
+            echo "Signed URL path shape: $(sed -E 's/(token=)[^&]*/\\1[redacted]/g' <<< "$signed_path")"
+            echo "Signed download response body:"
+            head -c 2000 /tmp/signed-download-response.bin
+            echo
+            echo "::error::Signed attachment download failed: HTTP $signed_download"
+            exit 1
+          fi
+
+          # An ordinary authenticated user cannot upload project images.
+          member_upload="$(curl --silent --show-error -o /tmp/member-upload.json -w '%{http_code}' \
+            -X POST "$API_URL/storage/v1/object/project-images/ci-member.jpg" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $member_token" \
+            -H "Content-Type: image/jpeg" --data-binary 'not-a-real-image')"
+          expect_denied "Non-admin project image upload" "$member_upload"
+
+          # Admin can upload a project image; public object delivery works, listing remains denied.
+          admin_upload="$(curl --silent --show-error -o /tmp/admin-upload.json -w '%{http_code}' \
+            -X POST "$API_URL/storage/v1/object/project-images/ci-admin.jpg" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $admin_token" \
+            -H "Content-Type: image/jpeg" --data-binary 'local project image policy test')"
+          case "$admin_upload" in 200|201) ;; *) cat /tmp/admin-upload.json; echo "::error::Admin project image upload failed: HTTP $admin_upload"; exit 1 ;; esac
+
+          public_download="$(curl --silent --show-error -o /tmp/public-image.bin -w '%{http_code}' \
+            "$API_URL/storage/v1/object/public/project-images/ci-admin.jpg" \
+            -H "apikey: $ANON_KEY")"
+          test "$public_download" = "200" || { echo "::error::Public project image download failed: HTTP $public_download"; exit 1; }
+
+          anonymous_listing="$(curl --silent --show-error -o /tmp/anonymous-listing.json -w '%{http_code}' \
+            -X POST "$API_URL/storage/v1/object/list/project-images" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+            -H "Content-Type: application/json" -d '{"prefix":"","limit":10}')"
+          case "$anonymous_listing" in
+            200)
+              if jq -e 'type == "array" and length == 0' /tmp/anonymous-listing.json >/dev/null; then
+                echo "Anonymous project image listing returned no object metadata (HTTP 200, empty result)."
+              else
+                cat /tmp/anonymous-listing.json
+                echo "::error::Anonymous project image listing exposed object metadata."
+                exit 1
+              fi
+              ;;
+            400|401|403|404) echo "Anonymous project image listing correctly denied (HTTP $anonymous_listing)" ;;
+            *) cat /tmp/anonymous-listing.json; echo "::error::Unexpected project image listing response: HTTP $anonymous_listing"; exit 1 ;;
+          esac
+
+          echo "Storage HTTP authorization checks passed: anonymous attachment upload denied; service-role upload, admin/signed download, project-image admin upload/public delivery, and empty public listing verified."
+      - name: Stop disposable Supabase stack
+        if: always()
+        run: supabase stop --no-backup
