@@ -4,7 +4,7 @@ import Reveal from "../Reveal";
 import { MISSION_VALUES } from "../../data/site";
 
 const COMPANY_IMAGE =
-  "https://images.pexels.com/photos/37320179/pexels-photo-37320179.jpeg?auto=compress&cs=tinysrgb&w=1400";
+  "https://images.pexels.com/photos/18287137/pexels-photo-18287137/free-photo-of-women-working-on-laptops-in-an-office.jpeg?auto=compress&dpr=1&h=1200&w=1800";
 
 export default function IntroSection() {
   return (
@@ -14,7 +14,7 @@ export default function IntroSection() {
           <div className="relative">
             <img
               src={COMPANY_IMAGE}
-              alt="Modern glass office skyscraper reflecting the sky"
+              alt="Professional team collaborating in a Lagos office"
               width={1400}
               height={933}
               loading="lazy"

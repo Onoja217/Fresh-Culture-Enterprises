@@ -7,7 +7,7 @@ import WhyUsSection from "../components/home/WhyUsSection";
 import { MISSION_VALUES } from "../data/site";
 
 const ABOUT_IMAGE =
-  "https://images.pexels.com/photos/37320179/pexels-photo-37320179.jpeg?auto=compress&cs=tinysrgb&w=1600";
+  "https://images.pexels.com/photos/18287137/pexels-photo-18287137/free-photo-of-women-working-on-laptops-in-an-office.jpeg?auto=compress&dpr=1&h=1200&w=1800";
 
 export default function AboutPage() {
   return (
@@ -22,7 +22,7 @@ export default function AboutPage() {
         description="Fresh Culture Enterprises brings construction, supply, cleaning and maintenance together so individuals, businesses, institutions and property owners get dependable results from one team."
         crumbs={[{ label: "About Us" }]}
         image={ABOUT_IMAGE}
-        imageAlt="Modern glass office building reflecting the sky"
+        imageAlt="Professional team collaborating in a Lagos office"
       />
 
       <section className="section bg-white">
