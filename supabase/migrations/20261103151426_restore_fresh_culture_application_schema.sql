@@ -371,3 +371,5 @@ CREATE POLICY staff_insert_project_images ON storage.objects
 
 -- The current UI uses upsert=false and does not delete Storage objects.
 -- No UPDATE or DELETE policy is granted for project-images.
+
+-- Keep this migration in the PR path filter so the read-only remote preflight runs.
