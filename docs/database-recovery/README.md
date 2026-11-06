@@ -47,7 +47,7 @@ This directory contains a review-only SQL artifact for restoring the application
 - Application CI passed on the same PR commit in run [#41446791780](https://github.com/Onoja217/Fresh-Culture-Enterprises/actions/runs/41446791780).
 - These are disposable local Supabase database and Storage API tests. They do not make requests to the hosted production project.
 - GitHub Actions uses the standard `ubuntu-latest` runner with a 30-minute job limit. This consumes Actions minutes; no paid Supabase branch or hosted test database was created. Account quota and billing settings were not independently verified.
-- Dependency audit: the production-only audit gate passed with no high/critical production dependency findings. The full dependency report still identifies one high advisory in the Vite development toolchain and three moderate advisories involving esbuild and React Router; these are tracked as a remaining development-tooling remediation, not represented as fixed.
+- Dependency audit on the integrated branch: `npm audit` reported zero vulnerabilities across all 106 installed packages, and the production-only moderate-or-higher audit gate also passed. This supersedes the older advisory snapshot recorded in earlier workflow runs.
 - No production DDL, data, migration-history change, or Storage configuration was run.
 
 ## Remaining considerations
@@ -55,8 +55,8 @@ This directory contains a review-only SQL artifact for restoring the application
 - The browser's form validation is not a substitute for server-side abuse controls. The Pages Function requires Cloudflare secrets and a public Turnstile site key before the form can submit. Until configured, the form intentionally fails closed.
 - The server endpoint deletes an uploaded attachment if the enquiry insert fails. The IP rate-limit table stores HMAC pseudonyms only and retains them for up to 48 hours.
 - The UI removes project image URLs from project records but does not delete the underlying storage objects. Object cleanup is intentionally not granted by this recovery draft.
-- Enable Supabase Auth leaked-password protection in project Auth settings; this is a configuration change separate from this SQL draft.
-- Upgrade the Vite development dependency to a patched supported release and review the moderate esbuild/React Router advisories before treating developer tooling as fully clean.
+- Leaked-password protection is unavailable on the current Supabase Free plan. Keep the Free plan as requested, document this limitation, enforce the application's minimum password length, and use the existing staff allowlist and recovery controls. Do not claim this Auth feature is enabled.
+- Re-run dependency audits whenever dependencies change. The integrated dependency set currently reports zero advisories; do not carry forward the superseded Vite/esbuild/React Router advisory snapshot.
 
 **No production changes are authorized or included in this PR.**
 ## Enquiry protection deployment requirements
@@ -82,4 +82,4 @@ The repository contains three older migrations that are not recorded in the live
 
 Production already records six later admin-access migrations. Applying these three missing older migrations after those later migrations could restore the unsafe public enquiry/upload policies and revoke the authenticated INSERT grant required by the approved initial-admin claim. The disposable test workflow deliberately applies only the six versions recorded in production, then applies the forward recovery SQL draft.
 
-**Do not run `supabase db push` or apply these unrecorded migrations to production until migration history is reconciled.** Generate a reviewed forward migration with `supabase migration new`, ensure it applies the safe schema/policies after the six recorded migrations, and update CI to apply that actual migration rather than the documentation draft.
+**Do not apply production migrations yet.** The repository now contains the reviewed forward migration `supabase/migrations/20261103151426_restore_fresh_culture_application_schema.sql`, and CI applies it only to a disposable local Supabase stack. The only permitted remote preflight at this stage is `supabase db push --include-all --dry-run` against project `emtbvynxqlfqsmwhvbab`. Confirm that it reports exactly the three no-op legacy versions plus this one forward migration. Stop if the output differs. Do not run the non-dry-run command or change production migration history without separate explicit approval.
