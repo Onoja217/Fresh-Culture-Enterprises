@@ -70,9 +70,9 @@ jobs:
           # Keep schema and data exports on the exact same application-schema
           # allowlist. Supabase-managed auth/storage schemas are intentionally
           # excluded and require their own recovery procedures.
-          supabase db dump --remote --schema public,private --file "$backup_dir/schema.sql"
-          supabase db dump --remote --schema public,private --data-only --file "$backup_dir/data.sql"
-          supabase db dump --remote --role-only --file "$backup_dir/roles.sql"
+          supabase db dump --schema public,private --file "$backup_dir/schema.sql"
+          supabase db dump --schema public,private --data-only --file "$backup_dir/data.sql"
+          supabase db dump --role-only --file "$backup_dir/roles.sql"
 
           for file in schema.sql data.sql roles.sql; do
             if [[ ! -s "$backup_dir/$file" ]]; then
