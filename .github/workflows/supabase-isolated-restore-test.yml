@@ -105,44 +105,9 @@ jobs:
           # The target is the local Supabase container only. No production URL,
           # database password, access token or production connection is configured.
           #
-          # pg_dump's role-only output may contain either a session-level
-          # SET log_min_messages or an ALTER ROLE ... SET log_min_messages.
-          # The disposable local Supabase role cannot apply this restricted
-          # server parameter. Remove only complete SQL statements that set this
-          # operational logging parameter; preserve role definitions, grants,
-          # memberships and every unrelated setting.
-          python3 - "$restore_dir/roles.sql" "$restore_dir/roles.restore.sql" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          source = Path(sys.argv[1]).read_text()
-          # Match only complete pg_dump role-setting statements. This is
-          # line-anchored so semicolons in pg_dump comments cannot split SQL.
-          # Match the parameter as either a bare or quoted identifier. pg_dump
-          # can emit ALTER ROLE or ALTER USER settings, plus standalone SET.
-          parameter = r'"?log_min_messages"?'
-          restricted = re.compile(
-              rf"(?ims)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+{parameter}(?=\s|=)"
-              rf"|ALTER[ \t]+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET[ \t]+{parameter}(?=\s|=))"
-              r"(?:(?!;)[\s\S])*?;"
-          )
-          skipped = restricted.findall(source)
-          output = restricted.sub("", source)
-
-          # Validate active SET clauses only; mentions in comments or metadata
-          # are not executable parameter changes.
-          uncommented = re.sub(r"(?m)^[ \t]*--[^\n]*", "", output)
-          uncommented = re.sub(r"/\*[\s\S]*?\*/", "", uncommented)
-          active_parameter = re.compile(
-              rf"(?im)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+{parameter}(?=\s|=)"
-              rf"|ALTER[ \t]+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET[ \t]+{parameter}(?=\s|=))"
-          )
-          if active_parameter.search(uncommented):
-              raise SystemExit("Refusing restore: active log_min_messages setting remains")
-          Path(sys.argv[2]).write_text(output)
-          print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
-          PY
+          # Apply the tested SQL-aware filter. It removes only complete restricted
+          # log_min_messages statements and preserves comments and unrelated SQL.
+          python3 scripts/restore/filter-pg-dump-roles.py "$restore_dir/roles.sql" "$restore_dir/roles.restore.sql"
 
           # pg_dump --role-only can legitimately contain no CREATE ROLE
           # statements when the source project has no custom roles to create.
