@@ -49,14 +49,10 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
       - name: Install pinned Supabase CLI
-        shell: bash
-        run: npm install --global supabase@2.79.0
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.79.0
 
       - name: Link the production project
         shell: bash
