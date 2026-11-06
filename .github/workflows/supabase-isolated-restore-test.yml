@@ -131,6 +131,10 @@ jobs:
               RAISE EXCEPTION 'Restore is missing required public tables: %', missing_tables;
             END IF;
 
+            IF (SELECT count(*) FROM public.site_settings) < 9 THEN
+              RAISE EXCEPTION 'Expected all nine baseline company settings to be restored';
+            END IF;
+
             IF NOT EXISTS (
               SELECT 1 FROM pg_proc p
               JOIN pg_namespace n ON n.oid = p.pronamespace
