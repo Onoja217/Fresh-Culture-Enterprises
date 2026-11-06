@@ -61,13 +61,13 @@ This directory contains a review-only SQL artifact for restoring the application
 **No production changes are authorized or included in this PR.**
 ## Enquiry protection deployment requirements
 
-The new Cloudflare Pages Function at `functions/api/enquiries.js` requires these Cloudflare Pages runtime secrets in both production and preview:
+The Cloudflare Pages Function at `functions/api/enquiries.js` requires these encrypted runtime secrets in **production only**:
 
 - `SUPABASE_SECRET_KEY` — preferred encrypted `sb_secret_...` key. The Function sends it only in the `apikey` header. A legacy `SUPABASE_SERVICE_ROLE_KEY` JWT is supported as a fallback. Never expose either key as a `VITE_*` variable.
 - `TURNSTILE_SECRET_KEY` — encrypted Cloudflare Turnstile secret.
 - `ENQUIRY_RATE_LIMIT_SECRET` — a separate, random secret used to HMAC the Cloudflare client IP before storing a pseudonymous rate-limit key.
 
-The frontend also requires the public build variable `VITE_TURNSTILE_SITE_KEY` in both environments. Configure the production value for the production hostname and the preview value for the Pages preview hostname(s); use separate Turnstile widgets/site keys if the allowed-hostname lists differ. The Pages Wrangler config binds the non-secret `SUPABASE_URL` and `PRODUCTION_HOST` for both production and preview Functions; `VITE_SUPABASE_URL` remains a browser build variable. The Function rejects every request whose hostname is not the exact production host, so preview deployments cannot write enquiries into the production Supabase project even if preview secrets are present. Configure the Turnstile site key and all three encrypted secrets for production; keep preview submissions intentionally disabled.
+The frontend production build uses the public `VITE_TURNSTILE_SITE_KEY` for the production hostname. Preview deployments intentionally fail closed at the first hostname check, before reading secrets or contacting Supabase/Turnstile; do not copy production secrets into preview environments. A preview site key is optional and only needed if the challenge itself must be visually exercised. The Pages Wrangler config binds the non-secret `SUPABASE_URL` and `PRODUCTION_HOST`; `VITE_SUPABASE_URL` remains a browser build variable. The Function rejects every request whose hostname is not exactly `freshcultureenterprises.com.ng`, so preview deployments cannot write enquiries into the production Supabase project.
 
 The endpoint enforces same-origin requests, validates field lengths and file signatures, verifies the Turnstile hostname/action, rate-limits by Cloudflare client IP (20/hour) and normalized email (5/hour in PostgreSQL), and cleans up an uploaded attachment if the enquiry insert fails. Anonymous and authenticated browser roles have no direct enquiry INSERT grant; only the server-only service role can insert after verification. The IP rate-limit table stores only HMAC pseudonyms and deletes entries older than 48 hours.
 
