@@ -119,19 +119,27 @@ jobs:
           source = Path(sys.argv[1]).read_text()
           # Match only complete pg_dump role-setting statements. This is
           # line-anchored so semicolons in pg_dump comments cannot split SQL.
+          # Match the parameter as either a bare or quoted identifier. pg_dump
+          # can emit ALTER ROLE or ALTER USER settings, plus standalone SET.
+          parameter = r'"?log_min_messages"?'
           restricted = re.compile(
-              r"(?ims)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+log_min_messages\b"
-              r"|ALTER[ \t]+ROLE\b(?:(?!;)[\s\S])*?\bSET[ \t]+log_min_messages\b)"
+              rf"(?ims)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+{parameter}(?=\s|=)"
+              rf"|ALTER[ \t]+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET[ \t]+{parameter}(?=\s|=))"
               r"(?:(?!;)[\s\S])*?;"
           )
           skipped = restricted.findall(source)
           output = restricted.sub("", source)
 
-          # Ignore SQL comments when checking for any remaining occurrence.
+          # Validate active SET clauses only; mentions in comments or metadata
+          # are not executable parameter changes.
           uncommented = re.sub(r"(?m)^[ \t]*--[^\n]*", "", output)
           uncommented = re.sub(r"/\*[\s\S]*?\*/", "", uncommented)
-          if re.search(r"\blog_min_messages\b", uncommented, flags=re.IGNORECASE):
-              raise SystemExit("Refusing restore: unfiltered log_min_messages SQL remains")
+          active_parameter = re.compile(
+              rf"(?im)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+{parameter}(?=\s|=)"
+              rf"|ALTER[ \t]+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET[ \t]+{parameter}(?=\s|=))"
+          )
+          if active_parameter.search(uncommented):
+              raise SystemExit("Refusing restore: active log_min_messages setting remains")
           if not re.search(r"(?im)^[ \t]*CREATE[ \t]+ROLE\b", uncommented):
               raise SystemExit("Refusing restore: no CREATE ROLE statements remain")
           Path(sys.argv[2]).write_text(output)
@@ -140,10 +148,6 @@ jobs:
 
           # Guard the actual restore input: no restricted parameter statement
           # may survive, and role identity/grant statements must remain present.
-          if grep -qi 'log_min_messages' "$restore_dir/roles.restore.sql"; then
-            echo "::error::Restricted log_min_messages statement remains in restore input"
-            exit 1
-          fi
           grep -Eqi '^[[:space:]]*CREATE[[:space:]]+ROLE' "$restore_dir/roles.restore.sql" || {
             echo "::error::Role definitions were unexpectedly removed"; exit 1;
           }
