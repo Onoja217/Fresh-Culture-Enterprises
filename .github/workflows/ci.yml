@@ -47,7 +47,7 @@ jobs:
           '
 
       - name: Block high or critical production dependency advisories
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=moderate
 
       - name: Run TypeScript checks
         run: npm run typecheck
