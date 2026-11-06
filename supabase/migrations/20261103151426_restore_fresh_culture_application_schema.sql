@@ -158,7 +158,7 @@ DECLARE
   current_count integer;
   v_now timestamptz := pg_catalog.clock_timestamp();
 BEGIN
-  IF p_ip_hash IS NULL OR char_length(p_ip_hash) <> 64 OR p_ip_hash !~ '^[0-9a-f]{64}
+  IF p_ip_hash IS NULL OR char_length(p_ip_hash) <> 64 OR p_ip_hash !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'Invalid rate-limit key' USING ERRCODE = '22023';
   END IF;
 
