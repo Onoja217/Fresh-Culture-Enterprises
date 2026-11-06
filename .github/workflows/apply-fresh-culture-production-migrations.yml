@@ -1,0 +1,173 @@
+name: Apply Fresh Culture production migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_head_sha:
+        description: Exact reviewed head SHA of chore/supabase-forward-recovery-review
+        required: true
+        type: string
+        default: df2fb8ab97605b0c7a0057b385baab0fb151ffe7
+      confirmation:
+        description: Type APPLY_FRESH_CULTURE_MIGRATIONS to authorize this run
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-culture-production-migrations
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    name: Guarded production migration apply
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_PROJECT_REF: emtbvynxqlfqsmwhvbab
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+      SOURCE_BRANCH: chore/supabase-forward-recovery-review
+    steps:
+      - name: Validate manual confirmation and required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRMATION" == "APPLY_FRESH_CULTURE_MIGRATIONS" ]] || {
+            echo "::error::The exact production confirmation phrase was not supplied."
+            exit 1
+          }
+          [[ "$EXPECTED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::expected_head_sha must be a full 40-character commit SHA."
+            exit 1
+          }
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Check out workflow source from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Verify reviewed migration branch has not moved
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/heads/$SOURCE_BRANCH"
+          actual_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$actual_head" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "::error::Migration branch head changed. Expected $EXPECTED_HEAD_SHA but found $actual_head. Re-review and update the workflow input."
+            exit 1
+          fi
+          git checkout --detach "$actual_head"
+
+      - name: Verify exact migration files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          expected = {
+              "20261102081324",
+              "20261102081343",
+              "20261102082737",
+              "20261103151426",
+          }
+          files = sorted(Path("supabase/migrations").glob("*.sql"))
+          found = {p.name.split("_", 1)[0] for p in files}
+          missing = expected - found
+          if missing:
+              raise SystemExit(f"Missing approved migration versions: {sorted(missing)}")
+          for version in expected:
+              matches = [p for p in files if p.name.startswith(version + "_")]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one SQL file for {version}; found {len(matches)}")
+          print("All four approved migration files are present exactly once.")
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Supabase CLI
+        run: npm install --global supabase@latest
+
+      - name: Link the exact production project
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+
+      - name: Verify only the four approved migrations are pending
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase migration list --linked --password "$SUPABASE_DB_PASSWORD" | tee "$RUNNER_TEMP/migration-list-before.txt"
+          python3 - "$RUNNER_TEMP/migration-list-before.txt" <<'PY'
+          import re, sys
+          from pathlib import Path
+          expected = {"20261102081324", "20261102081343", "20261102082737", "20261103151426"}
+          pending = set()
+          for line in Path(sys.argv[1]).read_text().splitlines():
+              cells = line.split("│")
+              if len(cells) < 2:
+                  continue
+              local = re.findall(r"(?<!\\d)\\d{14}(?!\\d)", cells[0])
+              remote = re.findall(r"(?<!\\d)\\d{14}(?!\\d)", cells[1])
+              if local and not remote:
+                  pending.update(local)
+          if pending != expected:
+              raise SystemExit(f"Refusing production apply: pending local-only versions were {sorted(pending)}, expected exactly {sorted(expected)}")
+          print("Remote migration history is aligned; exactly the four approved versions are pending.")
+          PY
+
+      - name: Review the production dry-run
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase db push --remote --include-all --dry-run --password "$SUPABASE_DB_PASSWORD" 2>&1 | tee "$RUNNER_TEMP/production-dry-run.txt"
+
+      - name: Apply the four approved migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          # This is the only mutating step. It is reachable only after the exact
+          # workflow_dispatch confirmation and the exact pending-version guard.
+          supabase --yes db push --remote --include-all --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Verify all four versions are recorded remotely
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase migration list --linked --password "$SUPABASE_DB_PASSWORD" | tee "$RUNNER_TEMP/migration-list-after.txt"
+          python3 - "$RUNNER_TEMP/migration-list-after.txt" <<'PY'
+          import re, sys
+          from pathlib import Path
+          expected = {"20261102081324", "20261102081343", "20261102082737", "20261103151426"}
+          remote = set()
+          local_only = set()
+          for line in Path(sys.argv[1]).read_text().splitlines():
+              cells = line.split("│")
+              if len(cells) < 2:
+                  continue
+              local = re.findall(r"(?<!\\d)\\d{14}(?!\\d)", cells[0])
+              hosted = re.findall(r"(?<!\\d)\\d{14}(?!\\d)", cells[1])
+              remote.update(hosted)
+              if local and not hosted:
+                  local_only.update(local)
+          missing = expected - remote
+          if missing or local_only:
+              raise SystemExit(f"Post-apply verification failed; missing remote={sorted(missing)}, still local-only={sorted(local_only)}")
+          print("Verified: all four approved migration versions are recorded in production history.")
+          PY
