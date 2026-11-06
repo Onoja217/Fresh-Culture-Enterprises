@@ -57,9 +57,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          supabase link \
-            --project-ref "$SUPABASE_PROJECT_REF" \
-            --password "$SUPABASE_DB_PASSWORD"
+          # The CLI v3 link command authenticates with SUPABASE_ACCESS_TOKEN.
+          # SUPABASE_DB_PASSWORD is consumed by database commands, not link.
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
 
       - name: Export schema, application data, and custom roles
         shell: bash
@@ -68,9 +68,9 @@ jobs:
           backup_dir="$RUNNER_TEMP/fresh-culture-backup"
           mkdir -p "$backup_dir"
 
-          supabase db dump --linked --file "$backup_dir/schema.sql"
-          supabase db dump --linked --data-only --file "$backup_dir/data.sql"
-          supabase db dump --linked --role-only --file "$backup_dir/roles.sql"
+          supabase db dump --remote --file "$backup_dir/schema.sql"
+          supabase db dump --remote --data-only --file "$backup_dir/data.sql"
+          supabase db dump --remote --role-only --file "$backup_dir/roles.sql"
 
           for file in schema.sql data.sql roles.sql; do
             if [[ ! -s "$backup_dir/$file" ]]; then
@@ -92,7 +92,8 @@ jobs:
         run: |
           set -euo pipefail
           backup_dir="$RUNNER_TEMP/fresh-culture-backup"
-          supabase db push --include-all --dry-run 2>&1 | tee "$backup_dir/migration-dry-run.txt"
+          # Explicitly target the linked hosted project; dry-run never applies migrations.
+          supabase db push --remote --include-all --dry-run 2>&1 | tee "$backup_dir/migration-dry-run.txt"
 
       - name: Encrypt and verify the backup bundle
         shell: bash
