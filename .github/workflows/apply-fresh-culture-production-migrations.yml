@@ -115,17 +115,15 @@ jobs:
           supabase migration list --linked --password "$SUPABASE_DB_PASSWORD" | tee "$RUNNER_TEMP/migration-list-before.txt"
           python3 - "$RUNNER_TEMP/migration-list-before.txt" <<'PY'
           import re, sys
+          from collections import Counter
           from pathlib import Path
           expected = {"20261102081324", "20261102081343", "20261102082737", "20261103151426"}
-          pending = set()
+          # Count version occurrences per rendered CLI output. Pending rows have
+          # one occurrence (local only); applied rows have two (local and remote).
+          counts = Counter()
           for line in Path(sys.argv[1]).read_text().splitlines():
-              cells = line.split("│")
-              if len(cells) < 2:
-                  continue
-              local = re.findall(r"(?<!\d)\d{14}(?!\d)", cells[0])
-              remote = re.findall(r"(?<!\d)\d{14}(?!\d)", cells[1])
-              if local and not remote:
-                  pending.update(local)
+              counts.update(re.findall(r"(?<!\d)\d{14}(?!\d)", line))
+          pending = {version for version, count in counts.items() if count == 1}
           if pending != expected:
               raise SystemExit(f"Refusing production apply: pending local-only versions were {sorted(pending)}, expected exactly {sorted(expected)}")
           print("Remote migration history is aligned; exactly the four approved versions are pending.")
@@ -152,19 +150,14 @@ jobs:
           supabase migration list --linked --password "$SUPABASE_DB_PASSWORD" | tee "$RUNNER_TEMP/migration-list-after.txt"
           python3 - "$RUNNER_TEMP/migration-list-after.txt" <<'PY'
           import re, sys
+          from collections import Counter
           from pathlib import Path
           expected = {"20261102081324", "20261102081343", "20261102082737", "20261103151426"}
-          remote = set()
-          local_only = set()
+          counts = Counter()
           for line in Path(sys.argv[1]).read_text().splitlines():
-              cells = line.split("│")
-              if len(cells) < 2:
-                  continue
-              local = re.findall(r"(?<!\d)\d{14}(?!\d)", cells[0])
-              hosted = re.findall(r"(?<!\d)\d{14}(?!\d)", cells[1])
-              remote.update(hosted)
-              if local and not hosted:
-                  local_only.update(local)
+              counts.update(re.findall(r"(?<!\d)\d{14}(?!\d)", line))
+          remote = {version for version, count in counts.items() if count >= 2}
+          local_only = {version for version, count in counts.items() if count == 1}
           missing = expected - remote
           if missing or local_only:
               raise SystemExit(f"Post-apply verification failed; missing remote={sorted(missing)}, still local-only={sorted(local_only)}")
