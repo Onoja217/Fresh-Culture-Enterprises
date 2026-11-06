@@ -213,6 +213,10 @@ def filter_role_dump(source: str) -> tuple[str, int]:
     removed = 0
     for statement in split_sql(source):
         if is_restricted_setting(statement):
+            # Preserve leading comments/whitespace sharing the SQL chunk.
+            executable = executable_sql(statement)
+            first_sql = next((i for i, char in enumerate(executable) if not char.isspace()), len(statement))
+            kept.append(statement[:first_sql])
             removed += 1
         else:
             kept.append(statement)
