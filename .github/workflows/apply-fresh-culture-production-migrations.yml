@@ -122,8 +122,8 @@ jobs:
               cells = line.split("│")
               if len(cells) < 2:
                   continue
-              local = re.findall(r"(?<!\\d)\\d{14}(?!\\d)", cells[0])
-              remote = re.findall(r"(?<!\\d)\\d{14}(?!\\d)", cells[1])
+              local = re.findall(r"(?<!\d)\d{14}(?!\d)", cells[0])
+              remote = re.findall(r"(?<!\d)\d{14}(?!\d)", cells[1])
               if local and not remote:
                   pending.update(local)
           if pending != expected:
@@ -160,8 +160,8 @@ jobs:
               cells = line.split("│")
               if len(cells) < 2:
                   continue
-              local = re.findall(r"(?<!\\d)\\d{14}(?!\\d)", cells[0])
-              hosted = re.findall(r"(?<!\\d)\\d{14}(?!\\d)", cells[1])
+              local = re.findall(r"(?<!\d)\d{14}(?!\d)", cells[0])
+              hosted = re.findall(r"(?<!\d)\d{14}(?!\d)", cells[1])
               remote.update(hosted)
               if local and not hosted:
                   local_only.update(local)
