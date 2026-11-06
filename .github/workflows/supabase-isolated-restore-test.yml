@@ -96,6 +96,10 @@ jobs:
           db_container="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
           test -n "$db_container" || { echo "::error::Disposable Supabase database container not found"; exit 1; }
 
+          # Supabase documents revoking target default grants before schema restore.
+          docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;"
+
           # The target is the local Supabase container only. No production URL,
           # database password, access token or production connection is configured.
           for file in roles.sql schema.sql data.sql; do
