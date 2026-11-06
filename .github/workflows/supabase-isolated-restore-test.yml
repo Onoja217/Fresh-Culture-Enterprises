@@ -120,16 +120,16 @@ jobs:
           kept = []
           skipped = []
           for statement in re.findall(r"[^;]*;", source, flags=re.DOTALL):
-              uncommented = re.sub(r"(?m)^\\s*--.*$", "", statement).strip()
-              if re.search(r"\\blog_min_messages\\b", uncommented, flags=re.IGNORECASE):
-                  if not re.match(r"(?:SET\\b|ALTER\\s+ROLE\\b)", uncommented, flags=re.IGNORECASE):
+              uncommented = re.sub(r"(?m)^\s*--.*$", "", statement).strip()
+              if re.search(r"\blog_min_messages\b", uncommented, flags=re.IGNORECASE):
+                  if not re.match(r"(?:SET\b|ALTER\s+ROLE\b)", uncommented, flags=re.IGNORECASE):
                       raise SystemExit("Refusing restore: unexpected SQL statement contains log_min_messages")
                   skipped.append(statement)
               else:
                   kept.append(statement)
           tail = source[source.rfind(";") + 1:] if source.rstrip().endswith(";") else ""
           if tail.strip():
-              if re.search(r"\\blog_min_messages\\b", tail, flags=re.IGNORECASE):
+              if re.search(r"\blog_min_messages\b", tail, flags=re.IGNORECASE):
                   raise SystemExit("Refusing restore: unterminated statement contains log_min_messages")
               kept.append(tail)
           Path(sys.argv[2]).write_text("".join(kept))
