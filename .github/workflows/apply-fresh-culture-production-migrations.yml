@@ -87,13 +87,13 @@ jobs:
           if text.count(marker) != 1:
               raise SystemExit("Expected exactly one [db.migrations] section.")
           before, rest = text.split(marker, 1)
-          section, *tail = rest.split("\\n[", 1)
+          section, *tail = rest.split("\n[", 1)
           if section.count("enabled = false") != 1:
               raise SystemExit("Refusing to override unexpected migration config.")
           section = section.replace("enabled = false", "enabled = true", 1)
           updated = before + marker + section
           if tail:
-              updated += "\\n[" + tail[0]
+              updated += "\n[" + tail[0]
           path.write_text(updated)
           if "enabled = true" not in section:
               raise SystemExit("Failed to enable migrations in runner workspace.")
