@@ -57,14 +57,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The disposable recovery workflow disables automatic local migration
-          # startup. Restore CLI migration discovery in this checked-out config
-          # so the remote dry-run can enumerate the expected pending versions.
-          grep -q '^\[db\.migrations\]
- supabase/config.toml
-          sed -i '/^\[db\.migrations\]$/,/^\[/ s/^enabled = false$/enabled = true/' supabase/config.toml
-          grep -A2 '^\[db\.migrations\]
- supabase/config.toml
+          # Local recovery tests disable automatic migration startup. Re-enable
+          # migration discovery only in this CI checkout so remote dry-run sees
+          # the pending files; this does not apply SQL or alter hosted config.
+          awk '
+            $0 == "[db.migrations]" { in_migrations=1; print; next }
+            substr($0,1,1) == "[" { in_migrations=0 }
+            in_migrations && $0 == "enabled = false" { print "enabled = true"; next }
+            { print }
+          ' supabase/config.toml > "$RUNNER_TEMP/supabase-config.toml"
+          cp "$RUNNER_TEMP/supabase-config.toml" supabase/config.toml
+          grep -F -A2 '[db.migrations]' supabase/config.toml
 
       - name: Check pending migrations without applying them
         shell: bash
