@@ -14,7 +14,10 @@ const QuotePage = lazy(() => import("./pages/QuotePage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
+const AuthConfirmPage = lazy(() => import("./pages/AuthConfirmPage"));
 const AdminLoginPage = lazy(() => import("./pages/admin/AdminLoginPage"));
+const AdminForgotPasswordPage = lazy(() => import("./pages/admin/AdminForgotPasswordPage"));
+const AdminResetPasswordPage = lazy(() => import("./pages/admin/AdminResetPasswordPage"));
 const AdminDashboardPage = lazy(() => import("./pages/admin/AdminDashboardPage"));
 
 function withSuspense(element: ReactNode) {
@@ -37,7 +40,10 @@ export default function App() {
         <Route path="/terms" element={withSuspense(<LegalPage kind="terms" />)} />
         <Route path="*" element={withSuspense(<NotFoundPage />)} />
       </Route>
+      <Route path="/auth/confirm" element={withSuspense(<AuthConfirmPage />)} />
       <Route path="/admin/login" element={withSuspense(<AdminLoginPage />)} />
+      <Route path="/admin/forgot-password" element={withSuspense(<AdminForgotPasswordPage />)} />
+      <Route path="/admin/reset-password" element={withSuspense(<AdminResetPasswordPage />)} />
       <Route
         path="/admin"
         element={withSuspense(
