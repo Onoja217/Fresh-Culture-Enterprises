@@ -2,7 +2,7 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts/restore/filter-pg-dump-roles.py"
+MODULE_PATH = Path(__file__).resolve().parents[2] / "scripts/restore/filter-pg-dump-roles.py"
 SPEC = importlib.util.spec_from_file_location("role_filter", MODULE_PATH)
 role_filter = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(role_filter)
