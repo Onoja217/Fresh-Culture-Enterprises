@@ -104,7 +104,20 @@ jobs:
 
           # The target is the local Supabase container only. No production URL,
           # database password, access token or production connection is configured.
-          for file in roles.sql schema.sql data.sql; do
+          #
+          # pg_dump --role-only can include ALTER ROLE ... SET log_min_messages.
+          # PostgreSQL restricts this server parameter to superusers; the local
+          # Supabase restore role cannot apply it. It is operational logging
+          # configuration, not role identity or application authorization, so
+          # omit only that role-level setting while preserving all role DDL/grants.
+          awk '
+            tolower($0) ~ /^[[:space:]]*alter[[:space:]]+role[[:space:]].*log_min_messages/ { next }
+            { print }
+          ' "$restore_dir/roles.sql" > "$restore_dir/roles.restore.sql"
+          skipped_settings="$(grep -ciE '^[[:space:]]*ALTER[[:space:]]+ROLE[[:space:]].*log_min_messages' "$restore_dir/roles.sql" || true)"
+          echo "Skipped $skipped_settings restricted role-level log_min_messages setting(s); role definitions and grants remain in the restore."
+
+          for file in roles.restore.sql schema.sql data.sql; do
             echo "::group::Restore $file into disposable local database"
             docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$restore_dir/$file"
             echo "::endgroup::"
