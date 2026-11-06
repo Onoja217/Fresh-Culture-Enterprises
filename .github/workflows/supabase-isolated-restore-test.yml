@@ -7,7 +7,6 @@ on:
         description: GitHub Actions run ID that produced the encrypted backup artifact
         required: true
         type: string
-        default: "42221733186"
 
 permissions:
   actions: read
@@ -71,6 +70,9 @@ jobs:
           done
           grep -Fx "project_ref=emtbvynxqlfqsmwhvbab" "$restore_dir/manifest.txt" >/dev/null || {
             echo "::error::Backup manifest does not match the expected Fresh Culture source project"; exit 1;
+          }
+          grep -Fx "scope=schema and data from public,private; custom database roles" "$restore_dir/manifest.txt" >/dev/null || {
+            echo "::error::Backup does not use the verified public,private schema/data scope; generate a fresh backup before restoring"; exit 1;
           }
           echo "Verified encrypted artifact, checksum, decryption, archive structure and source project manifest."
           echo "Backup scope:"
