@@ -146,10 +146,12 @@ jobs:
           print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
           PY
 
-          # Guard the actual restore input: no restricted parameter statement
-          # may survive, and role identity/grant statements must remain present.
-          grep -Eqi '^[[:space:]]*CREATE[[:space:]]+ROLE' "$restore_dir/roles.restore.sql" || {
-            echo "::error::Role definitions were unexpectedly removed"; exit 1;
+          # pg_dump --role-only can legitimately contain no CREATE ROLE
+          # statements when the source project has no custom roles to create.
+          # Keep the filtered dump and let psql validate any remaining role
+          # settings/grants; do not reject a valid empty role-definition set.
+          test -s "$restore_dir/roles.restore.sql" || {
+            echo "::error::Filtered role dump is unexpectedly empty"; exit 1;
           }
 
           for file in roles.restore.sql schema.sql data.sql; do
