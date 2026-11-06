@@ -105,17 +105,46 @@ jobs:
           # The target is the local Supabase container only. No production URL,
           # database password, access token or production connection is configured.
           #
-          # pg_dump --role-only can include ALTER ROLE ... SET log_min_messages.
-          # PostgreSQL restricts this server parameter to superusers; the local
-          # Supabase restore role cannot apply it. It is operational logging
-          # configuration, not role identity or application authorization, so
-          # omit only that role-level setting while preserving all role DDL/grants.
-          awk '
-            tolower($0) ~ /^[[:space:]]*alter[[:space:]]+role[[:space:]].*log_min_messages/ { next }
-            { print }
-          ' "$restore_dir/roles.sql" > "$restore_dir/roles.restore.sql"
-          skipped_settings="$(grep -ciE '^[[:space:]]*ALTER[[:space:]]+ROLE[[:space:]].*log_min_messages' "$restore_dir/roles.sql" || true)"
-          echo "Skipped $skipped_settings restricted role-level log_min_messages setting(s); role definitions and grants remain in the restore."
+          # pg_dump's role-only output may contain either a session-level
+          # SET log_min_messages or an ALTER ROLE ... SET log_min_messages.
+          # The disposable local Supabase role cannot apply this restricted
+          # server parameter. Remove only complete SQL statements that set this
+          # operational logging parameter; preserve role definitions, grants,
+          # memberships and every unrelated setting.
+          python3 - "$restore_dir/roles.sql" "$restore_dir/roles.restore.sql" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          source = Path(sys.argv[1]).read_text()
+          kept = []
+          skipped = []
+          for statement in re.findall(r"[^;]*;", source, flags=re.DOTALL):
+              uncommented = re.sub(r"(?m)^\s*--.*$", "", statement).strip()
+              if re.search(r"\blog_min_messages\b", uncommented, flags=re.IGNORECASE):
+                  if not re.match(r"(?:SET\b|ALTER\s+ROLE\b)", uncommented, flags=re.IGNORECASE):
+                      raise SystemExit("Refusing restore: unexpected SQL statement contains log_min_messages")
+                  skipped.append(statement)
+              else:
+                  kept.append(statement)
+          tail = source[source.rfind(";") + 1:]
+          if tail.strip():
+              if re.search(r"\blog_min_messages\b", tail, flags=re.IGNORECASE):
+                  raise SystemExit("Refusing restore: unterminated statement contains log_min_messages")
+              kept.append(tail)
+          Path(sys.argv[2]).write_text("".join(kept))
+          print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
+          PY
+
+          # Guard the actual restore input: no restricted parameter statement
+          # may survive, and role identity/grant statements must remain present.
+          if grep -qi 'log_min_messages' "$restore_dir/roles.restore.sql"; then
+            echo "::error::Restricted log_min_messages statement remains in restore input"
+            exit 1
+          fi
+          grep -Eqi '^[[:space:]]*CREATE[[:space:]]+ROLE' "$restore_dir/roles.restore.sql" || {
+            echo "::error::Role definitions were unexpectedly removed"; exit 1;
+          }
 
           for file in roles.restore.sql schema.sql data.sql; do
             echo "::group::Restore $file into disposable local database"
