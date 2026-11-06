@@ -164,6 +164,17 @@ jobs:
         run: |
           set -euo pipefail
           supabase db push --remote --include-all --dry-run --password "$SUPABASE_DB_PASSWORD" 2>&1 | tee "$RUNNER_TEMP/production-dry-run.txt"
+          if grep -qi "Skipping migrations because it is disabled" "$RUNNER_TEMP/production-dry-run.txt"; then
+            echo "::error::Supabase CLI skipped migrations; refusing to continue."
+            exit 1
+          fi
+          for version in 20261102081324 20261102081343 20261102082737 20261103151426; do
+            if ! grep -Eq "(^|[^0-9])${version}([^0-9]|$)" "$RUNNER_TEMP/production-dry-run.txt"; then
+              echo "::error::Dry-run did not enumerate approved migration $version; refusing production apply."
+              exit 1
+            fi
+          done
+          echo "Dry-run explicitly enumerated all four approved migrations."
 
       - name: Apply the four approved migrations
         shell: bash
