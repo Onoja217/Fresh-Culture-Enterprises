@@ -73,8 +73,8 @@ jobs:
           backup_dir="$RUNNER_TEMP/fresh-culture-backup"
           mkdir -p "$backup_dir"
 
-          supabase db dump --remote --file "$backup_dir/schema.sql"
-          supabase db dump --remote --data-only --file "$backup_dir/data.sql"
+          supabase db dump --remote --schema public,private --file "$backup_dir/schema.sql"
+          supabase db dump --remote --data-only --schema public,private --file "$backup_dir/data.sql"
           supabase db dump --remote --role-only --file "$backup_dir/roles.sql"
 
           for file in schema.sql data.sql roles.sql; do
