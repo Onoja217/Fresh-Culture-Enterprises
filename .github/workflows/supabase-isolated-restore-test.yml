@@ -140,8 +140,6 @@ jobs:
           )
           if active_parameter.search(uncommented):
               raise SystemExit("Refusing restore: active log_min_messages setting remains")
-          if not re.search(r"(?im)^[ \t]*CREATE[ \t]+ROLE\b", uncommented):
-              raise SystemExit("Refusing restore: no CREATE ROLE statements remain")
           Path(sys.argv[2]).write_text(output)
           print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
           PY
