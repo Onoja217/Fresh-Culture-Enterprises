@@ -29,6 +29,11 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
     steps:
+      - name: Check out repository and migration history
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Check required secrets are configured
         shell: bash
         run: |
