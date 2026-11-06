@@ -54,27 +54,28 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Supabase CLI
+      - name: Install pinned Supabase CLI
         shell: bash
-        run: npm install --global supabase@latest
+        run: npm install --global supabase@2.79.0
 
       - name: Link the production project
         shell: bash
         run: |
           set -euo pipefail
-          # The CLI v3 link command authenticates with SUPABASE_ACCESS_TOKEN.
-          # SUPABASE_DB_PASSWORD is consumed by database commands, not link.
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
 
-      - name: Export schema, application data, and custom roles
+      - name: Export matching application schema, data, and custom roles
         shell: bash
         run: |
           set -euo pipefail
           backup_dir="$RUNNER_TEMP/fresh-culture-backup"
           mkdir -p "$backup_dir"
 
-          supabase db dump --remote --file "$backup_dir/schema.sql"
-          supabase db dump --remote --data-only --file "$backup_dir/data.sql"
+          # Keep schema and data exports on the exact same application-schema
+          # allowlist. Supabase-managed auth/storage schemas are intentionally
+          # excluded and require their own recovery procedures.
+          supabase db dump --remote --schema public,private --file "$backup_dir/schema.sql"
+          supabase db dump --remote --schema public,private --data-only --file "$backup_dir/data.sql"
           supabase db dump --remote --role-only --file "$backup_dir/roles.sql"
 
           for file in schema.sql data.sql roles.sql; do
@@ -87,7 +88,7 @@ jobs:
           {
             echo "project_ref=$SUPABASE_PROJECT_REF"
             echo "created_utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-            echo "scope=database schema, application data, custom roles"
+            echo "scope=schema and data from public,private; custom database roles"
             echo "excluded=managed auth and storage schemas; Supabase-managed extension schemas"
           } > "$backup_dir/manifest.txt"
 
@@ -115,7 +116,7 @@ jobs:
             --output "$encrypted" "$archive"
 
           # Verify the encrypted archive can be decrypted and its tar index is readable.
-          gpg --batch --pinentry-mode loopback \
+          gpg --batch --yes --pinentry-mode loopback \
             --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
             --decrypt "$encrypted" | tar -tzf - >/dev/null
 
