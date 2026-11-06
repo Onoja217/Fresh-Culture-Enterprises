@@ -70,6 +70,36 @@ jobs:
           fi
           git checkout --detach "$actual_head"
 
+      - name: Enable migrations in the isolated runner workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The reviewed migration branch intentionally disables CLI migrations
+          # by default. Enable them only in this ephemeral runner after the
+          # exact source SHA has been verified; never change the repository config.
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("supabase/config.toml")
+          if not path.is_file():
+              raise SystemExit("Expected Supabase config.toml was not found.")
+          text = path.read_text()
+          marker = "[db.migrations]"
+          if text.count(marker) != 1:
+              raise SystemExit("Expected exactly one [db.migrations] section.")
+          before, rest = text.split(marker, 1)
+          section, *tail = rest.split("\n[", 1)
+          if section.count("enabled = false") != 1:
+              raise SystemExit("Refusing to override unexpected migration config.")
+          section = section.replace("enabled = false", "enabled = true", 1)
+          updated = before + marker + section
+          if tail:
+              updated += "\n[" + tail[0]
+          path.write_text(updated)
+          if "enabled = true" not in section:
+              raise SystemExit("Failed to enable migrations in runner workspace.")
+          print("Enabled migration execution in the ephemeral runner workspace only.")
+          PY
+
       - name: Verify exact migration files
         shell: bash
         run: |
@@ -134,6 +164,17 @@ jobs:
         run: |
           set -euo pipefail
           supabase db push --remote --include-all --dry-run --password "$SUPABASE_DB_PASSWORD" 2>&1 | tee "$RUNNER_TEMP/production-dry-run.txt"
+          if grep -qi "Skipping migrations because it is disabled" "$RUNNER_TEMP/production-dry-run.txt"; then
+            echo "::error::Supabase CLI skipped migrations; refusing to continue."
+            exit 1
+          fi
+          for version in 20261102081324 20261102081343 20261102082737 20261103151426; do
+            if ! grep -Eq "(^|[^0-9])${version}([^0-9]|$)" "$RUNNER_TEMP/production-dry-run.txt"; then
+              echo "::error::Dry-run did not enumerate approved migration $version; refusing production apply."
+              exit 1
+            fi
+          done
+          echo "Dry-run explicitly enumerated all four approved migrations."
 
       - name: Apply the four approved migrations
         shell: bash
