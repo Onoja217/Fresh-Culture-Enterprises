@@ -122,7 +122,7 @@ jobs:
           # one occurrence (local only); applied rows have two (local and remote).
           counts = Counter()
           for line in Path(sys.argv[1]).read_text().splitlines():
-              counts.update(re.findall(r"(?<!\\d)\\d{14}(?!\\d)", line))
+              counts.update(re.findall(r"(?<!\d)\d{14}(?!\d)", line))
           pending = {version for version, count in counts.items() if count == 1}
           if pending != expected:
               raise SystemExit(f"Refusing production apply: pending local-only versions were {sorted(pending)}, expected exactly {sorted(expected)}")
@@ -155,7 +155,7 @@ jobs:
           expected = {"20261102081324", "20261102081343", "20261102082737", "20261103151426"}
           counts = Counter()
           for line in Path(sys.argv[1]).read_text().splitlines():
-              counts.update(re.findall(r"(?<!\\d)\\d{14}(?!\\d)", line))
+              counts.update(re.findall(r"(?<!\d)\d{14}(?!\d)", line))
           remote = {version for version, count in counts.items() if count >= 2}
           local_only = {version for version, count in counts.items() if count == 1}
           missing = expected - remote
