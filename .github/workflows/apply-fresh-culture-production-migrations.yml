@@ -70,6 +70,36 @@ jobs:
           fi
           git checkout --detach "$actual_head"
 
+      - name: Enable migrations in the isolated runner workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The reviewed migration branch intentionally disables CLI migrations
+          # by default. Enable them only in this ephemeral runner after the
+          # exact source SHA has been verified; never change the repository config.
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("supabase/config.toml")
+          if not path.is_file():
+              raise SystemExit("Expected Supabase config.toml was not found.")
+          text = path.read_text()
+          marker = "[db.migrations]"
+          if text.count(marker) != 1:
+              raise SystemExit("Expected exactly one [db.migrations] section.")
+          before, rest = text.split(marker, 1)
+          section, *tail = rest.split("\\n[", 1)
+          if section.count("enabled = false") != 1:
+              raise SystemExit("Refusing to override unexpected migration config.")
+          section = section.replace("enabled = false", "enabled = true", 1)
+          updated = before + marker + section
+          if tail:
+              updated += "\\n[" + tail[0]
+          path.write_text(updated)
+          if "enabled = true" not in section:
+              raise SystemExit("Failed to enable migrations in runner workspace.")
+          print("Enabled migration execution in the ephemeral runner workspace only.")
+          PY
+
       - name: Verify exact migration files
         shell: bash
         run: |
