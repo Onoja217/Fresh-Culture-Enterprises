@@ -196,12 +196,12 @@ def is_restricted_setting(statement: str) -> bool:
     sql = executable_sql(statement)
     role_setting = re.match(r"\s*ALTER\s+(?:ROLE|USER)\b", sql, re.IGNORECASE)
     session_setting = re.match(
-        r'\s*SET\s+(?:SESSION\s+)?(?:"log_min_messages"|log_min_messages)\s*(?:TO|=)\b',
+        r'\s*SET\s+(?:SESSION\s+)?(?:"log_min_messages"|log_min_messages)\s*(?:\bTO\b|=)',
         sql,
         re.IGNORECASE,
     )
     role_parameter = re.search(
-        r'\bSET\s+(?:"log_min_messages"|log_min_messages)\s*(?:TO|=)\b',
+        r'\bSET\s+(?:"log_min_messages"|log_min_messages)\s*(?:\bTO\b|=)',
         sql,
         re.IGNORECASE,
     )
