@@ -55,5 +55,8 @@ jobs:
       - name: Test server-side enquiry protection
         run: npm run test:security
 
+      - name: Test staff password recovery endpoint
+        run: npm run test:password-reset
+
       - name: Build production bundle
         run: npm run build

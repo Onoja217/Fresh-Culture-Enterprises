@@ -11,7 +11,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test:security": "node --test tests/enquiries-function.test.js"
+    "test:security": "node --test tests/enquiries-function.test.js",
+    "test:password-reset": "node --test tests/staff-password-reset.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
