@@ -146,7 +146,10 @@ export async function onRequestPost({ request, env }) {
     "/auth/v1/admin/generate_link",
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${secretKey}`,
+      },
       body: JSON.stringify({
         type: "recovery",
         email,
