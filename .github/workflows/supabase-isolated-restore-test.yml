@@ -139,7 +139,8 @@ jobs:
           active_parameter = re.compile(
               rf"(?ims)^\s*(?:SET(?:\s+SESSION)?\s+{parameter}(?=\s|=)"
               rf"|ALTER\s+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET\s+{parameter}(?=\s|=))"
-          )          if active_parameter.search(uncommented):
+          )
+          if active_parameter.search(uncommented):
               raise SystemExit("Refusing restore: active log_min_messages setting remains")
           Path(sys.argv[2]).write_text(output)
           print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
