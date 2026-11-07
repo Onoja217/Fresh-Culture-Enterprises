@@ -148,7 +148,7 @@ export async function onRequestPost({ request, env }) {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${secretKey}`,
+        authorization: `Bearer ${supabaseSecretKey}`,
       },
       body: JSON.stringify({
         type: "recovery",
