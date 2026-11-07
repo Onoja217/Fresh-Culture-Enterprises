@@ -13,13 +13,16 @@ export async function signOutStaff(): Promise<void> {
   if (error) console.error("Staff sign-out failed", error);
 }
 
-export async function requestStaffPasswordReset(email: string): Promise<void> {
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${window.location.origin}/auth/confirm`,
+export async function requestStaffPasswordReset(email: string, turnstileToken: string): Promise<void> {
+  const response = await fetch("/api/staff-password-reset", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ email, turnstileToken }),
   });
-  if (error) {
-    console.error("Staff password reset request failed", error);
-    throw new Error("We could not send the reset email. Please try again later.");
+  const result = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(result?.error || "We could not send the reset email. Please try again later.");
   }
 }
 
