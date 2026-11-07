@@ -1,25 +1,29 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import Logo from "../../components/Logo";
 import FormField from "../../components/forms/FormField";
 import Seo from "../../components/Seo";
+import PasswordResetChallenge from "../../components/PasswordResetChallenge";
 import { requestStaffPasswordReset } from "../../services/auth";
 
 export default function AdminForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleToken = useCallback((token: string) => setTurnstileToken(token), []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await requestStaffPasswordReset(email.trim());
-      // Use the same response whether or not the email belongs to an account.
+      await requestStaffPasswordReset(email.trim(), turnstileToken);
       setSent(true);
     } catch (err) {
+      setTurnstileToken("");
       setError(err instanceof Error ? err.message : "We could not send the reset email. Please try again.");
     } finally {
       setSubmitting(false);
@@ -45,7 +49,8 @@ export default function AdminForgotPasswordPage() {
             <FormField id="reset-email" label="Email address">
               <input id="reset-email" type="email" required autoComplete="email" className="input" value={email} onChange={(event) => setEmail(event.target.value)} />
             </FormField>
-            <button type="submit" className="btn-navy w-full" disabled={submitting || !email.trim()}>
+            <PasswordResetChallenge onToken={handleToken} />
+            <button type="submit" className="btn-navy w-full" disabled={submitting || !email.trim() || !turnstileToken}>
               {submitting ? "Sending..." : "Send reset link"}
             </button>
           </form>
