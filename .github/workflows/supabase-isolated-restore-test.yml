@@ -130,7 +130,7 @@ jobs:
               uncommented_statement = re.sub(r'(?m)^[ \t]*--[^\n]*', '', statement)
               uncommented_statement = re.sub(r'/\*[\s\S]*?\*/', '', uncommented_statement)
               command = re.match(r'(?is)^\s*(ALTER\s+(?:ROLE|USER|DATABASE)|SET(?:\s+SESSION)?)\b', uncommented_statement)
-              setting = re.search(r'(?is)\b(?:SET|RESET)\s+("?[^"\s]+"?)', uncommented_statement)
+              setting = re.search(r'(?is)\b(?:SET|RESET)(?:\s+SESSION)?\s+("?[^"\s]+"?)', uncommented_statement)
               if command and setting and parameter.fullmatch(setting.group(1)):
                   skipped += 1
                   continue
