@@ -205,7 +205,16 @@ def is_restricted_setting(statement: str) -> bool:
         sql,
         re.IGNORECASE,
     )
-    return bool(session_setting or (role_setting and role_parameter))
+    parameter_grant = re.match(
+        r'\s*GRANT\s+SET\s+ON\s+PARAMETER\s+(?:"log_min_messages"|log_min_messages)(?=\s)',
+        sql,
+        re.IGNORECASE,
+    )
+    return bool(
+        session_setting
+        or (role_setting and role_parameter)
+        or parameter_grant
+    )
 
 
 def filter_role_dump(source: str) -> tuple[str, int]:
