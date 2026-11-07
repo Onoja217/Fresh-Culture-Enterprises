@@ -58,5 +58,8 @@ jobs:
       - name: Test staff password recovery endpoint
         run: npm run test:password-reset
 
+      - name: Test backup restore row-count parity
+        run: python3 tests/restore-row-counts.test.py
+
       - name: Build production bundle
         run: npm run build
