@@ -51,13 +51,15 @@ function validCalls(url, init) {
     const body = JSON.parse(init.body);
     assert.equal(body.type, "recovery");
     assert.equal(body.options.redirect_to, "https://freshcultureenterprises.com.ng/auth/confirm");
-    return response({ properties: { action_link: "https://supabase.example.test/auth/v1/verify?token=one-time" }, user: { email: "staff@example.test" } });
+    assert.equal(init.headers.authorization, undefined);
+    return response({ properties: { hashed_token: "one-time-hashed-token-value" }, user: { email: "staff@example.test" } });
   }
   if (url === "https://api.resend.com/emails") {
     assert.equal(init.headers.authorization, "Bearer test-resend-key");
     const body = JSON.parse(init.body);
     assert.deepEqual(body.to, ["staff@example.test"]);
-    assert.match(body.html, /one-time/);
+    assert.match(body.html, /\/auth\/confirm\?token_hash=one-time-hashed-token-value&amp;type=recovery/);
+    assert.match(body.text, /token_hash=one-time-hashed-token-value/);
     return response({ id: "email-id" });
   }
   throw new Error("Unexpected request: " + url);
