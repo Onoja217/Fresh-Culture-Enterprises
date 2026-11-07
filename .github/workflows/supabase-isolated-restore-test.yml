@@ -237,49 +237,9 @@ jobs:
 
           # A successful schema restore is not enough: every backed-up table
           # must have the same exact row count after restore.
-          python3 - "$RUNNER_TEMP/fresh-culture-restore/source_row_counts.csv" "$RUNNER_TEMP/restored_row_counts.csv" <<'PY'
-          import csv
-          import sys
-          from pathlib import Path
-
-          def read_counts(path):
-              with Path(path).open(newline="") as stream:
-                  rows = list(csv.DictReader(stream))
-              result = {}
-              for row in rows:
-                  name = row.get("table_name")
-                  raw_count = row.get("row_count")
-                  if not name or name in result:
-                      raise SystemExit(f"Invalid or duplicate table name in {path}.")
-                  try:
-                      count = int(raw_count)
-                  except (TypeError, ValueError):
-                      raise SystemExit(f"Invalid row count for {name} in {path}.")
-                  if count < 0:
-                      raise SystemExit(f"Negative row count for {name} in {path}.")
-                  result[name] = count
-              return result
-
-          source = read_counts(sys.argv[1])
-          restored = read_counts(sys.argv[2])
-          expected = {"admin_users", "enquiries", "projects", "testimonials", "site_settings"}
-          if set(source) != expected:
-              raise SystemExit("Backup manifest does not contain exactly the five required application table counts.")
-          if set(restored) != expected:
-              raise SystemExit("Restored database did not return exactly the five required application table counts.")
-
-          mismatches = {
-              table: {"source": source[table], "restored": restored[table]}
-              for table in sorted(expected)
-              if source[table] != restored[table]
-          }
-          if mismatches:
-              for table, counts in mismatches.items():
-                  print(f"ROW COUNT MISMATCH: {table}: source={counts['source']} restored={counts['restored']}")
-              raise SystemExit("Restore rejected: source and restored row counts differ.")
-          for table in sorted(expected):
-              print(f"ROW COUNT PASS: {table}={source[table]}")
-          PY
+          python3 scripts/restore/verify-row-counts.py \
+            "$RUNNER_TEMP/fresh-culture-restore/source_row_counts.csv" \
+            "$RUNNER_TEMP/restored_row_counts.csv"
 
           echo "PASS: encrypted backup restored into isolated local Supabase; schema, RLS, functions and source-to-restore row-count parity verified."
 
