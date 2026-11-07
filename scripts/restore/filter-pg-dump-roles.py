@@ -236,6 +236,23 @@ def main() -> None:
     ]
     if leftovers:
         raise SystemExit("Refusing restore: active log_min_messages setting remains")
+
+    # Diagnose SQL forms that mention the restricted parameter but were not
+    # recognised by the current matcher. executable_sql masks string literals
+    # and comments, so this output cannot disclose role passwords or SQL values.
+    unclassified = [
+        executable_sql(statement).strip()
+        for statement in split_sql(output)
+        if "log_min_messages" in executable_sql(statement).lower()
+    ]
+    if unclassified:
+        for statement in unclassified:
+            print("Unclassified log_min_messages SQL (literals/comments masked):")
+            print(statement[:1200])
+        raise SystemExit(
+            "Refusing restore: unclassified log_min_messages SQL requires filter coverage"
+        )
+
     Path(sys.argv[2]).write_text(output)
     print(f"Skipped {removed} complete restricted log_min_messages statement(s).")
 
