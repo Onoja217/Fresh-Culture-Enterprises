@@ -125,9 +125,9 @@ jobs:
           # pg_dump may wrap ALTER ROLE/USER and SET clauses across lines.
           # Match SQL whitespace so wrapped statements cannot bypass filtering.
           restricted = re.compile(
-              rf"(?ims)^\\s*(?:SET(?:\\s+SESSION)?\\s+{parameter}(?=\\s|=)"
-              rf"|ALTER\\s+(?:ROLE|USER)\\b(?:(?!;)[\\s\\S])*?\\bSET\\s+{parameter}(?=\\s|=))"
-              r"(?:(?!;)[\\s\\S])*?;"
+              rf"(?ims)^\s*(?:SET(?:\s+SESSION)?\s+{parameter}(?=\s|=)"
+              rf"|ALTER\s+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET\s+{parameter}(?=\s|=))"
+              r"(?:(?!;)[\s\S])*?;"
           )
           skipped = restricted.findall(source)
           output = restricted.sub("", source)
@@ -137,8 +137,8 @@ jobs:
           uncommented = re.sub(r"(?m)^[ \t]*--[^\n]*", "", output)
           uncommented = re.sub(r"/\*[\s\S]*?\*/", "", uncommented)
           active_parameter = re.compile(
-              rf"(?ims)^\\s*(?:SET(?:\\s+SESSION)?\\s+{parameter}(?=\\s|=)"
-              rf"|ALTER\\s+(?:ROLE|USER)\\b(?:(?!;)[\\s\\S])*?\\bSET\\s+{parameter}(?=\\s|=))"
+              rf"(?ims)^\s*(?:SET(?:\s+SESSION)?\s+{parameter}(?=\s|=)"
+              rf"|ALTER\s+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET\s+{parameter}(?=\s|=))"
           )          if active_parameter.search(uncommented):
               raise SystemExit("Refusing restore: active log_min_messages setting remains")
           Path(sys.argv[2]).write_text(output)
