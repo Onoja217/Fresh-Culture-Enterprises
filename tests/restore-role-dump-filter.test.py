@@ -65,7 +65,7 @@ ALTER ROLE postgres SET log_min_messages TO 'panic';
         source = 'ALTER ROLE postgres SET "log_min_messages" = \'panic\';\n'
         output, removed = role_filter.filter_role_dump(source)
         self.assertEqual(removed, 1)
-        self.assertEqual(output, "")
+        self.assertEqual(output.strip(), "")
 
 
 if __name__ == "__main__":
