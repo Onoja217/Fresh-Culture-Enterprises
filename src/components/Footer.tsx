@@ -112,8 +112,22 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-primary-600">
-        <div className="container-page flex flex-col gap-4 py-6 text-sm text-primary-300 md:flex-row md:items-center md:justify-between">
+        <div className="container-page flex flex-col gap-5 py-6 text-sm text-primary-300 md:flex-row md:items-center md:justify-between">
           <p>&copy; {year} {settings.company_name || "Fresh Culture Enterprises"}. All rights reserved.</p>
+          <div className="flex items-center gap-2.5" aria-label="Developed by Stonez Digital">
+            <img
+              src="/stonez-digital-signature.png"
+              alt="Stonez Digital"
+              width="192"
+              height="192"
+              loading="lazy"
+              className="h-12 w-12 rounded-full bg-white object-contain"
+            />
+            <p className="text-xs leading-tight text-primary-300">
+              Developed by
+              <span className="block font-semibold tracking-wide text-white">Stonez Digital</span>
+            </p>
+          </div>
           <div className="flex gap-6">
             <Link to="/privacy" className="transition-colors hover:text-accent-300">
               Privacy Policy
