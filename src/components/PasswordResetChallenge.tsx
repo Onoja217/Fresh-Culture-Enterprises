@@ -1,20 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-declare global {
-  interface Window {
-    turnstile?: {
-      render: (container: HTMLElement, options: {
-        sitekey: string;
-        action: string;
-        callback: (token: string) => void;
-        "expired-callback": () => void;
-        "error-callback": () => void;
-      }) => string;
-      remove: (widgetId: string) => void;
-    };
-  }
-}
-
 const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 type Props = {
