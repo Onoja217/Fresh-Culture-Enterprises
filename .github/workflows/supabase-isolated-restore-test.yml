@@ -146,7 +146,7 @@ jobs:
           if any(active_parameter.search(part) for part in re.split(r';', uncommented)):
               raise SystemExit("Refusing restore: active log_min_messages setting remains")
           Path(sys.argv[2]).write_text(output)
-          print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
+          print(f"Skipped {skipped} complete restricted log_min_messages statement(s).")
           PY
 
           # pg_dump --role-only can legitimately contain no CREATE ROLE
