@@ -45,7 +45,17 @@ async function supabaseRequest(baseUrl, secretKey, path, options = {}) {
   });
 }
 
-async function sendResetEmail(apiKey, email, actionLink) {
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
+async function sendResetEmail(apiKey, email, resetUrl) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -56,8 +66,8 @@ async function sendResetEmail(apiKey, email, actionLink) {
       from: "Fresh Culture Enterprises <no-reply@freshcultureenterprises.com.ng>",
       to: [email],
       subject: "Reset your Fresh Culture staff password",
-      html: `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#172033;line-height:1.6"><h2>Reset your password</h2><p>We received a request to reset the password for your Fresh Culture staff account.</p><p><a href="${actionLink}" style="display:inline-block;padding:12px 20px;background:#14243b;color:#fff;text-decoration:none;border-radius:6px">Reset password</a></p><p>This link is single-use and expires. If you did not request this, you can safely ignore this email.</p></body></html>`,
-      text: `We received a request to reset your Fresh Culture staff password. Open this secure link to continue: ${actionLink}\n\nIf you did not request this, ignore this email.`,
+      html: `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#172033;line-height:1.6"><h2>Reset your password</h2><p>We received a request to reset the password for your Fresh Culture staff account.</p><p><a href="${escapeHtml(resetUrl)}" style="display:inline-block;padding:12px 20px;background:#14243b;color:#fff;text-decoration:none;border-radius:6px">Reset password</a></p><p>This link is single-use and expires. If you did not request this, you can safely ignore this email.</p></body></html>`,
+      text: `We received a request to reset your Fresh Culture staff password. Open this secure link to continue: ${resetUrl}\n\nIf you did not request this, ignore this email.`,
     }),
   });
   return response.ok;
@@ -148,7 +158,6 @@ export async function onRequestPost({ request, env }) {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${supabaseSecretKey}`,
       },
       body: JSON.stringify({
         type: "recovery",
@@ -172,14 +181,24 @@ export async function onRequestPost({ request, env }) {
   }
 
   const linkData = await linkResponse.json().catch(() => null);
-  const actionLink = linkData?.properties?.action_link || linkData?.action_link;
+  const hashedToken = linkData?.properties?.hashed_token || linkData?.hashed_token;
   const generatedEmail = linkData?.user?.email || email;
-  if (typeof actionLink !== "string" || !actionLink.startsWith("https://")) {
-    console.error("Password recovery response did not include a valid action link");
+  if (typeof hashedToken !== "string" || hashedToken.length < 10 || hashedToken.length > 2048) {
+    console.error("Password recovery response did not include a valid hashed token");
     return json(503, { error: "Password recovery is temporarily unavailable." });
   }
 
-  const delivered = await sendResetEmail(env.RESEND_API_KEY, generatedEmail, actionLink).catch(() => false);
+  // AuthConfirmPage verifies token_hash with verifyOtp(); do not send the
+  // generated action_link, which follows Supabase's hosted verify redirect flow.
+  const resetUrl = new URL("/auth/confirm", url.origin);
+  resetUrl.searchParams.set("token_hash", hashedToken);
+  resetUrl.searchParams.set("type", "recovery");
+
+  const delivered = await sendResetEmail(
+    env.RESEND_API_KEY,
+    generatedEmail,
+    resetUrl.toString(),
+  ).catch(() => false);
   if (!delivered) {
     console.error("Password recovery email delivery failed");
     return json(503, { error: "We could not send the reset email. Please try again later." });
