@@ -30,6 +30,15 @@ ALTER USER anon WITH NOLOGIN;
         self.assertEqual(removed, 0)
         self.assertEqual(output, source)
 
+    def test_removes_grant_set_for_restricted_parameter_only(self):
+        source = """GRANT SET ON PARAMETER "log_min_messages" TO "supabase_realtime_admin";
+GRANT SET ON PARAMETER statement_timeout TO authenticator;
+"""
+        output, removed = role_filter.filter_role_dump(source)
+        self.assertEqual(removed, 1)
+        self.assertNotIn('"log_min_messages"', role_filter.executable_sql(output))
+        self.assertIn("GRANT SET ON PARAMETER statement_timeout", output)
+
     def test_comments_and_string_literals_do_not_trigger_filter(self):
         source = """-- ALTER ROLE fake SET log_min_messages TO 'panic'; comment has semicolon;
 ALTER ROLE authenticator SET application_name TO 'log_min_messages';
