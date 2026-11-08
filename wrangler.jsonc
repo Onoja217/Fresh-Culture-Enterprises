@@ -7,6 +7,7 @@
     "SUPABASE_URL": "https://emtbvynxqlfqsmwhvbab.supabase.co",
     "PRODUCTION_HOST": "freshcultureenterprises.com.ng",
     "ENQUIRY_NOTIFICATION_TO": "freshcultureenterprises@gmail.com",
+    "ENQUIRY_NOTIFICATION_FROM": "info@freshcultureenterprises.com.ng",
     "RESEND_NOTIFICATIONS_ENABLED": "true"
   }
 }
