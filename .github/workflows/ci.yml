@@ -61,5 +61,8 @@ jobs:
       - name: Test backup restore row-count parity
         run: python3 tests/restore-row-counts.test.py
 
+      - name: Test SQL-aware restore role dump filter
+        run: python3 tests/restore-role-dump-filter.test.py
+
       - name: Build production bundle
         run: npm run build
