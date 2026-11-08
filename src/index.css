@@ -132,14 +132,17 @@
   }
 }
 
+/* Hidden reveal sections must not sit above and intercept clicks on visible content. */
 .reveal {
   opacity: 0;
+  pointer-events: none;
   transform: translateY(24px);
   transition: opacity 0.7s ease-out, transform 0.7s ease-out;
 }
 
 .reveal.is-visible {
   opacity: 1;
+  pointer-events: auto;
   transform: none;
 }
 
@@ -149,6 +152,7 @@
   }
   .reveal {
     opacity: 1;
+    pointer-events: auto;
     transform: none;
     transition: none;
   }
