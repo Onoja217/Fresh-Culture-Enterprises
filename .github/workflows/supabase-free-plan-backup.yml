@@ -74,7 +74,40 @@ jobs:
           supabase db dump --schema public,private --data-only --file "$backup_dir/data.sql"
           supabase db dump --role-only --file "$backup_dir/roles.sql"
 
-          for file in schema.sql data.sql roles.sql; do
+          # Capture exact source row counts as part of this encrypted backup.
+          # The restore workflow compares these values against the disposable
+          # restored database and fails on any mismatch.
+          supabase db query --linked --output csv "
+            SELECT 'admin_users' AS table_name, count(*)::bigint AS row_count FROM public.admin_users
+            UNION ALL SELECT 'enquiries', count(*)::bigint FROM public.enquiries
+            UNION ALL SELECT 'projects', count(*)::bigint FROM public.projects
+            UNION ALL SELECT 'testimonials', count(*)::bigint FROM public.testimonials
+            UNION ALL SELECT 'site_settings', count(*)::bigint FROM public.site_settings
+            ORDER BY table_name;
+          " > "$backup_dir/source_row_counts.csv"
+
+          python3 - "$backup_dir/source_row_counts.csv" <<'PY'
+          import csv
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          with path.open(newline="") as stream:
+              rows = list(csv.DictReader(stream))
+          expected = {"admin_users", "enquiries", "projects", "testimonials", "site_settings"}
+          if len(rows) != len(expected) or {row.get("table_name") for row in rows} != expected:
+              raise SystemExit("Source row-count query did not return exactly the five required application tables.")
+          for row in rows:
+              try:
+                  count = int(row["row_count"])
+              except (KeyError, TypeError, ValueError):
+                  raise SystemExit(f"Invalid source row count for {row.get('table_name', 'unknown table')}.")
+              if count < 0:
+                  raise SystemExit(f"Negative source row count for {row['table_name']}.")
+          print("Captured exact source row counts for all five application tables.")
+          PY
+
+          for file in schema.sql data.sql roles.sql source_row_counts.csv; do
             if [[ ! -s "$backup_dir/$file" ]]; then
               echo "::error::Backup export is missing or empty: $file"
               exit 1

@@ -65,7 +65,7 @@ jobs:
             --output "$archive" --decrypt "$encrypted"
           tar -xzf "$archive" -C "$restore_dir"
 
-          for file in manifest.txt roles.sql schema.sql data.sql; do
+          for file in manifest.txt roles.sql schema.sql data.sql source_row_counts.csv; do
             test -s "$restore_dir/$file" || { echo "::error::Backup bundle missing $file"; exit 1; }
           done
           grep -Fx "project_ref=emtbvynxqlfqsmwhvbab" "$restore_dir/manifest.txt" >/dev/null || {
@@ -105,44 +105,9 @@ jobs:
           # The target is the local Supabase container only. No production URL,
           # database password, access token or production connection is configured.
           #
-          # pg_dump's role-only output may contain either a session-level
-          # SET log_min_messages or an ALTER ROLE ... SET log_min_messages.
-          # The disposable local Supabase role cannot apply this restricted
-          # server parameter. Remove only complete SQL statements that set this
-          # operational logging parameter; preserve role definitions, grants,
-          # memberships and every unrelated setting.
-          python3 - "$restore_dir/roles.sql" "$restore_dir/roles.restore.sql" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          source = Path(sys.argv[1]).read_text()
-          # Match only complete pg_dump role-setting statements. This is
-          # line-anchored so semicolons in pg_dump comments cannot split SQL.
-          # Match the parameter as either a bare or quoted identifier. pg_dump
-          # can emit ALTER ROLE or ALTER USER settings, plus standalone SET.
-          parameter = r'"?log_min_messages"?'
-          restricted = re.compile(
-              rf"(?ims)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+{parameter}(?=\s|=)"
-              rf"|ALTER[ \t]+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET[ \t]+{parameter}(?=\s|=))"
-              r"(?:(?!;)[\s\S])*?;"
-          )
-          skipped = restricted.findall(source)
-          output = restricted.sub("", source)
-
-          # Validate active SET clauses only; mentions in comments or metadata
-          # are not executable parameter changes.
-          uncommented = re.sub(r"(?m)^[ \t]*--[^\n]*", "", output)
-          uncommented = re.sub(r"/\*[\s\S]*?\*/", "", uncommented)
-          active_parameter = re.compile(
-              rf"(?im)^[ \t]*(?:SET(?:[ \t]+SESSION)?[ \t]+{parameter}(?=\s|=)"
-              rf"|ALTER[ \t]+(?:ROLE|USER)\b(?:(?!;)[\s\S])*?\bSET[ \t]+{parameter}(?=\s|=))"
-          )
-          if active_parameter.search(uncommented):
-              raise SystemExit("Refusing restore: active log_min_messages setting remains")
-          Path(sys.argv[2]).write_text(output)
-          print(f"Skipped {len(skipped)} complete restricted log_min_messages statement(s).")
-          PY
+          # Apply the tested SQL-aware filter. It removes only complete restricted
+          # log_min_messages statements and preserves comments and unrelated SQL.
+          python3 scripts/restore/filter-pg-dump-roles.py "$restore_dir/roles.sql" "$restore_dir/roles.restore.sql"
 
           # pg_dump --role-only can legitimately contain no CREATE ROLE
           # statements when the source project has no custom roles to create.
@@ -215,13 +180,6 @@ jobs:
           END
           $$;
 
-          SELECT 'admin_users' AS table_name, count(*) AS restored_rows FROM public.admin_users
-          UNION ALL SELECT 'enquiries', count(*) FROM public.enquiries
-          UNION ALL SELECT 'projects', count(*) FROM public.projects
-          UNION ALL SELECT 'testimonials', count(*) FROM public.testimonials
-          UNION ALL SELECT 'site_settings', count(*) FROM public.site_settings
-          ORDER BY table_name;
-
           SELECT n.nspname AS schema_name, count(*) AS restored_tables
           FROM pg_class c
           JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -231,8 +189,34 @@ jobs:
           ORDER BY n.nspname;
           SQL
 
-          echo "PASS: encrypted backup restored into isolated local Supabase; required tables, RLS, functions and row counts verified."
+          # Export exact row counts from the restored disposable database.
+          docker exec "$db_container" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c "COPY (
+              SELECT 'admin_users' AS table_name, count(*)::bigint AS row_count FROM public.admin_users
+              UNION ALL SELECT 'enquiries', count(*)::bigint FROM public.enquiries
+              UNION ALL SELECT 'projects', count(*)::bigint FROM public.projects
+              UNION ALL SELECT 'testimonials', count(*)::bigint FROM public.testimonials
+              UNION ALL SELECT 'site_settings', count(*)::bigint FROM public.site_settings
+              ORDER BY table_name
+            ) TO STDOUT WITH CSV HEADER" > "$RUNNER_TEMP/restored_row_counts.csv"
+
+          # A successful schema restore is not enough: every backed-up table
+          # must have the same exact row count after restore.
+          python3 scripts/restore/verify-row-counts.py \
+            "$RUNNER_TEMP/fresh-culture-restore/source_row_counts.csv" \
+            "$RUNNER_TEMP/restored_row_counts.csv"
+
+          echo "PASS: encrypted backup restored into isolated local Supabase; schema, RLS, functions and source-to-restore row-count parity verified."
 
       - name: Stop disposable Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The CLI is installed only after the encrypted bundle is validated.
+          # If validation fails early, there is no stack to stop.
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          else
+            echo "Supabase CLI was not installed; no disposable stack was started."
+          fi
