@@ -8,5 +8,5 @@ values
 on conflict (key) do update
 set value = excluded.value,
     updated_at = now()
-where public.site_settings.value is null
+where site_settings.value is null
    or btrim(public.site_settings.value) = '';
