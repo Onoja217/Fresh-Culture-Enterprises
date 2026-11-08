@@ -210,4 +210,13 @@ jobs:
 
       - name: Stop disposable Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The CLI is installed only after the encrypted bundle is validated.
+          # If validation fails early, there is no stack to stop.
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          else
+            echo "Supabase CLI was not installed; no disposable stack was started."
+          fi
