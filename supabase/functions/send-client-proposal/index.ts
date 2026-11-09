@@ -54,6 +54,24 @@ Deno.serve(async (req: Request) => {
     .from("client_proposals").select("*").eq("id", proposalId).maybeSingle();
   if (proposalError || !proposal) return json({ error: "Proposal not found." }, 404);
 
+  const requiredText: Array<[string, unknown, number]> = [
+    ["client name", proposal.client_name, 2],
+    ["client email", proposal.client_email, 5],
+    ["proposal title", proposal.title, 3],
+    ["email introduction", proposal.introduction, 10],
+    ["scope summary", proposal.scope, 10],
+  ];
+  const missing = requiredText.find(([field, value, min]) =>
+    typeof value !== "string" || value.trim().length < min
+  );
+  if (missing) return json({ error: `Complete the ${missing[0]} before sending this proposal.` }, 422);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(proposal.client_email)) {
+    return json({ error: "Enter a valid client email address before sending." }, 422);
+  }
+  if (typeof proposal.document_path !== "string" || !proposal.document_path.trim()) {
+    return json({ error: "Attach the proposal PDF before sending this proposal." }, 422);
+  }
+
   const { data: pdf, error: fileError } = await adminClient.storage
     .from("client-proposals").download(proposal.document_path);
   if (fileError || !pdf) return json({ error: "The proposal PDF could not be retrieved." }, 422);
