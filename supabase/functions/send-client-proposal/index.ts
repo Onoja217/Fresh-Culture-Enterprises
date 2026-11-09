@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     typeof value !== "string" || value.trim().length < min
   );
   if (missing) return json({ error: `Complete the ${missing[0]} before sending this proposal.` }, 422);
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(proposal.client_email)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(proposal.client_email)) {
     return json({ error: "Enter a valid client email address before sending." }, 422);
   }
   if (typeof proposal.document_path !== "string" || !proposal.document_path.trim()) {
