@@ -70,6 +70,40 @@ export async function createClientProposal(input: ClientProposalInput, pdf?: Fil
     throw new Error("The proposal could not be saved.");
   }
 }
+export async function updateClientProposal(proposalId: string, input: ClientProposalInput, pdf?: File): Promise<void> {
+  if (pdf && (pdf.type !== "application/pdf" || pdf.size > 10 * 1024 * 1024)) {
+    throw new Error("Attach a PDF file no larger than 10 MB.");
+  }
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Please sign in again before updating a proposal.");
+  const { data: current, error: currentError } = await supabase.from("client_proposals")
+    .select("document_path, status").eq("id", proposalId).single();
+  if (currentError || !current) throw new Error("The proposal could not be found.");
+  if (current.status === "sent") throw new Error("Sent proposals cannot be edited. Create a new proposal to make changes.");
+
+  let newPath: string | null = current.document_path;
+  if (pdf) {
+    newPath = `${auth.user.id}/${crypto.randomUUID()}.pdf`;
+    const { error: uploadError } = await supabase.storage.from("client-proposals").upload(newPath, pdf, {
+      contentType: "application/pdf", upsert: false,
+    });
+    if (uploadError) throw new Error("The PDF could not be uploaded. Check the file and try again.");
+  }
+
+  const update = {
+    ...input,
+    ...(pdf ? { document_path: newPath } : {}),
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await supabase.from("client_proposals").update(update).eq("id", proposalId);
+  if (error) {
+    if (pdf && newPath) await supabase.storage.from("client-proposals").remove([newPath]);
+    throw new Error("The proposal could not be updated.");
+  }
+  if (pdf && current.document_path) {
+    await supabase.storage.from("client-proposals").remove([current.document_path]);
+  }
+}
 export async function sendClientProposal(proposalId: string): Promise<void> {
   const { data, error } = await supabase.functions.invoke("send-client-proposal", {
     body: { proposalId },
