@@ -18,6 +18,10 @@ export default function ClientProposalsPanel() {
 
   const send = async (proposal: ClientProposal) => {
     const verb = proposal.status === "sent" ? "Resend" : "Send";
+    if (!proposal.client_name?.trim() || !EMAIL_PATTERN.test(proposal.client_email?.trim() ?? "") || (proposal.title?.trim().length ?? 0) < 3 || (proposal.introduction?.trim().length ?? 0) < 10 || (proposal.scope?.trim().length ?? 0) < 10 || !proposal.document_path) {
+      setActionError("Complete the client details, proposal title, email introduction, scope summary, and attach a PDF before sending.");
+      return;
+    }
     if (!window.confirm(`${verb} “${proposal.title}” to ${proposal.client_email}?`)) return;
     setSendingId(proposal.id);
     setActionError(null);
@@ -68,7 +72,7 @@ export default function ClientProposalsPanel() {
               {proposals.map((proposal) => (
                 <tr key={proposal.id} className="align-top hover:bg-neutral-50">
                   <td className="whitespace-nowrap px-5 py-4 text-neutral-600">{new Date(proposal.created_at).toLocaleDateString()}</td>
-                  <td className="px-5 py-4"><p className="font-semibold text-neutral-900">{proposal.client_name}</p><p className="mt-1 text-neutral-600">{proposal.client_email}</p><p className="mt-2 font-medium text-primary-700">{proposal.title}</p></td>
+                  <td className="px-5 py-4"><p className="font-semibold text-neutral-900">{proposal.client_name || "Client details pending"}</p><p className="mt-1 text-neutral-600">{proposal.client_email || "Email not added"}</p><p className="mt-2 font-medium text-primary-700">{proposal.title || "Untitled proposal"}</p></td>
                   <td className="px-5 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${proposal.status === "sent" ? "bg-secondary-50 text-secondary-700" : proposal.status === "failed" ? "bg-error-50 text-error-700" : "bg-neutral-100 text-neutral-700"}`}>{proposal.status === "sent" ? "Sent" : proposal.status === "failed" ? "Failed" : "Draft"}</span>{proposal.resend_count > 1 && <p className="mt-2 text-xs text-neutral-500">Sent {proposal.resend_count} times</p>}{proposal.last_error && <p className="mt-2 max-w-[220px] text-xs text-error-700">{proposal.last_error}</p>}</td>
                   <td className="whitespace-nowrap px-5 py-4 text-neutral-600">{proposal.last_sent_at ? new Date(proposal.last_sent_at).toLocaleString() : "—"}</td>
                   <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => send(proposal)} disabled={sendingId === proposal.id} className="inline-flex items-center gap-2 rounded-md bg-primary-700 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-800 disabled:opacity-60">{sendingId === proposal.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : proposal.status === "sent" ? <RefreshCw className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}{sendingId === proposal.id ? "Sending" : proposal.status === "sent" ? "Resend" : "Send"}</button><button type="button" onClick={() => showHistory(proposal)} className="rounded-md px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-50">History</button></div></td>
@@ -93,42 +97,39 @@ function ProposalForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
-    if (values.client_name.trim().length < 2 || !EMAIL_PATTERN.test(values.client_email.trim()) || values.title.trim().length < 3 || values.introduction.trim().length < 10 || values.scope.trim().length < 10 || !pdf) {
-      setError("Complete the required fields and attach the proposal PDF.");
-      return;
-    }
+
     const amount = values.amount.trim() ? Number(values.amount) : null;
     if (amount !== null && (!Number.isFinite(amount) || amount < 0)) { setError("Enter a valid non-negative amount."); return; }
-    if (pdf.type !== "application/pdf" || pdf.size > 10 * 1024 * 1024) { setError("The attachment must be a PDF no larger than 10 MB."); return; }
+    if (pdf && (pdf.type !== "application/pdf" || pdf.size > 10 * 1024 * 1024)) { setError("The attachment must be a PDF no larger than 10 MB."); return; }
     setSaving(true); setError(null);
     try {
       await createClientProposal({
-        client_name: values.client_name.trim(), client_email: values.client_email.trim(),
-        title: values.title.trim(), introduction: values.introduction.trim(), scope: values.scope.trim(),
+        client_name: values.client_name.trim() || null, client_email: values.client_email.trim() || null,
+        title: values.title.trim() || null, introduction: values.introduction.trim() || null, scope: values.scope.trim() || null,
         amount, currency: values.currency, additional_notes: values.additional_notes.trim() || null,
-      }, pdf);
+      }, pdf ?? undefined);
       onSaved();
     } catch (err) { setError(err instanceof Error ? err.message : "The proposal could not be saved."); }
     finally { setSaving(false); }
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-5"><section role="dialog" aria-modal="true" aria-labelledby="create-proposal-heading" className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-7">
-      <div className="mb-6"><h2 id="create-proposal-heading" className="text-2xl font-semibold text-primary-800">Create client proposal</h2><p className="mt-1 text-sm text-neutral-600">Save a proposal with its PDF. You can review it in the list before sending.</p></div>
+      <div className="mb-6"><h2 id="create-proposal-heading" className="text-2xl font-semibold text-primary-800">Create client proposal</h2><p className="mt-1 text-sm text-neutral-600">Save a draft now and complete the client details, email content, and PDF later before sending.</p></div>
       {error && <div role="alert" className="mb-5 rounded-md bg-error-50 px-4 py-3 text-sm font-medium text-error-700">{error}</div>}
       <form onSubmit={submit} noValidate className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField id="proposal-client-name" label="Client name *"><input id="proposal-client-name" className={inputClass} value={values.client_name} onChange={(e) => update("client_name", e.target.value)} required /></FormField>
-          <FormField id="proposal-client-email" label="Client email *"><input id="proposal-client-email" type="email" className={inputClass} value={values.client_email} onChange={(e) => update("client_email", e.target.value)} required /></FormField>
+          <FormField id="proposal-client-name" label="Client name (optional)"><input id="proposal-client-name" className={inputClass} value={values.client_name} onChange={(e) => update("client_name", e.target.value)} required /></FormField>
+          <FormField id="proposal-client-email" label="Client email (optional)"><input id="proposal-client-email" type="email" className={inputClass} value={values.client_email} onChange={(e) => update("client_email", e.target.value)} required /></FormField>
         </div>
-        <FormField id="proposal-title" label="Proposal title *"><input id="proposal-title" className={inputClass} value={values.title} onChange={(e) => update("title", e.target.value)} required /></FormField>
-        <FormField id="proposal-intro" label="Email introduction *" hint="This appears in the email body."><textarea id="proposal-intro" rows={3} className={inputClass} value={values.introduction} onChange={(e) => update("introduction", e.target.value)} required /></FormField>
-        <FormField id="proposal-scope" label="Scope summary *" hint="A readable summary included in the email."><textarea id="proposal-scope" rows={4} className={inputClass} value={values.scope} onChange={(e) => update("scope", e.target.value)} required /></FormField>
+        <FormField id="proposal-title" label="Proposal title (optional)"><input id="proposal-title" className={inputClass} value={values.title} onChange={(e) => update("title", e.target.value)} required /></FormField>
+        <FormField id="proposal-intro" label="Email introduction (optional)" hint="This appears in the email body."><textarea id="proposal-intro" rows={3} className={inputClass} value={values.introduction} onChange={(e) => update("introduction", e.target.value)} required /></FormField>
+        <FormField id="proposal-scope" label="Scope summary (optional)" hint="A readable summary included in the email."><textarea id="proposal-scope" rows={4} className={inputClass} value={values.scope} onChange={(e) => update("scope", e.target.value)} required /></FormField>
         <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
           <FormField id="proposal-amount" label="Proposed amount (optional)"><input id="proposal-amount" type="number" min="0" step="0.01" className={inputClass} value={values.amount} onChange={(e) => update("amount", e.target.value)} /></FormField>
           <FormField id="proposal-currency" label="Currency"><select id="proposal-currency" className={inputClass} value={values.currency} onChange={(e) => update("currency", e.target.value)}><option value="NGN">NGN</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="EUR">EUR</option></select></FormField>
         </div>
         <FormField id="proposal-notes" label="Additional notes (optional)"><textarea id="proposal-notes" rows={2} className={inputClass} value={values.additional_notes} onChange={(e) => update("additional_notes", e.target.value)} /></FormField>
-        <FormField id="proposal-pdf" label="Proposal PDF *" hint="PDF only, maximum 10 MB. This will be attached to the email."><input id="proposal-pdf" type="file" accept="application/pdf,.pdf" className="block w-full rounded-md border border-neutral-300 p-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-2" onChange={(e) => setPdf(e.target.files?.[0] ?? null)} required />{pdf && <span className="mt-1 block text-xs text-neutral-500">{pdf.name} · {(pdf.size / 1024 / 1024).toFixed(2)} MB</span>}</FormField>
+        <FormField id="proposal-pdf" label="Proposal PDF (optional)" hint="Optional while saving a draft. PDF only, maximum 10 MB; required before sending."><input id="proposal-pdf" type="file" accept="application/pdf,.pdf" className="block w-full rounded-md border border-neutral-300 p-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-2" onChange={(e) => setPdf(e.target.files?.[0] ?? null)} />{pdf && <span className="mt-1 block text-xs text-neutral-500">{pdf.name} · {(pdf.size / 1024 / 1024).toFixed(2)} MB</span>}</FormField>
         <div className="flex flex-col-reverse gap-3 border-t border-neutral-100 pt-5 sm:flex-row sm:justify-end"><button type="button" onClick={onClose} className="btn-outline-navy">Cancel</button><button type="submit" disabled={saving} className="btn-navy">{saving && <Loader2 className="h-4 w-4 animate-spin" />} {saving ? "Saving proposal..." : "Save proposal"}</button></div>
       </form>
     </section></div>
