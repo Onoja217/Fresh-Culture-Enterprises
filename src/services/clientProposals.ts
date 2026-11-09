@@ -2,15 +2,15 @@ import { supabase } from "../lib/supabase";
 
 export interface ClientProposal {
   id: string;
-  client_name: string;
-  client_email: string;
-  title: string;
-  introduction: string;
-  scope: string;
+  client_name: string | null;
+  client_email: string | null;
+  title: string | null;
+  introduction: string | null;
+  scope: string | null;
   amount: number | null;
   currency: "NGN" | "USD" | "GBP" | "EUR";
   additional_notes: string | null;
-  document_path: string;
+  document_path: string | null;
   status: "draft" | "sent" | "failed";
   resend_count: number;
   last_sent_at: string | null;
@@ -26,11 +26,11 @@ export interface ProposalEvent {
   created_at: string;
 }
 export interface ClientProposalInput {
-  client_name: string;
-  client_email: string;
-  title: string;
-  introduction: string;
-  scope: string;
+  client_name: string | null;
+  client_email: string | null;
+  title: string | null;
+  introduction: string | null;
+  scope: string | null;
   amount: number | null;
   currency: ClientProposal["currency"];
   additional_notes: string | null;
@@ -49,22 +49,24 @@ export async function listProposalEvents(proposalId: string): Promise<ProposalEv
   if (error) throw new Error("We could not load the proposal email history.");
   return (data ?? []) as ProposalEvent[];
 }
-export async function createClientProposal(input: ClientProposalInput, pdf: File): Promise<void> {
-  if (pdf.type !== "application/pdf" || pdf.size > 10 * 1024 * 1024) {
+export async function createClientProposal(input: ClientProposalInput, pdf?: File): Promise<void> {
+  if (pdf && (pdf.type !== "application/pdf" || pdf.size > 10 * 1024 * 1024)) {
     throw new Error("Attach a PDF file no larger than 10 MB.");
   }
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Please sign in again before saving a proposal.");
-  const path = `${auth.user.id}/${crypto.randomUUID()}.pdf`;
-  const { error: uploadError } = await supabase.storage.from("client-proposals").upload(path, pdf, {
-    contentType: "application/pdf", upsert: false,
-  });
-  if (uploadError) throw new Error("The PDF could not be uploaded. Check the file and try again.");
+  const path = pdf ? `${auth.user.id}/${crypto.randomUUID()}.pdf` : null;
+  if (pdf && path) {
+    const { error: uploadError } = await supabase.storage.from("client-proposals").upload(path, pdf, {
+      contentType: "application/pdf", upsert: false,
+    });
+    if (uploadError) throw new Error("The PDF could not be uploaded. Check the file and try again.");
+  }
   const { error } = await supabase.from("client_proposals").insert({
     ...input, document_path: path, created_by: auth.user.id,
   });
   if (error) {
-    await supabase.storage.from("client-proposals").remove([path]);
+    if (path) await supabase.storage.from("client-proposals").remove([path]);
     throw new Error("The proposal could not be saved.");
   }
 }
