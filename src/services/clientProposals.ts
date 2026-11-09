@@ -104,6 +104,19 @@ export async function updateClientProposal(proposalId: string, input: ClientProp
     await supabase.storage.from("client-proposals").remove([current.document_path]);
   }
 }
+export async function deleteClientProposal(proposalId: string): Promise<{ storageCleanupFailed: boolean }> {
+  const { data: current, error: lookupError } = await supabase.from("client_proposals")
+    .select("document_path").eq("id", proposalId).single();
+  if (lookupError || !current) throw new Error("The proposal could not be found.");
+
+  const { error: deleteError } = await supabase.from("client_proposals").delete().eq("id", proposalId);
+  if (deleteError) throw new Error("The proposal could not be deleted.");
+
+  if (!current.document_path) return { storageCleanupFailed: false };
+  const { error: storageError } = await supabase.storage.from("client-proposals").remove([current.document_path]);
+  return { storageCleanupFailed: Boolean(storageError) };
+}
+
 export async function sendClientProposal(proposalId: string): Promise<void> {
   const { data, error } = await supabase.functions.invoke("send-client-proposal", {
     body: { proposalId },
