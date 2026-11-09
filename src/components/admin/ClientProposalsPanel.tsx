@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { FileText, Loader as Loader2, Mail, RefreshCw, Send } from "lucide-react";
+import { FileText, Loader as Loader2, RefreshCw, Send } from "lucide-react";
 import LoadingScreen from "../LoadingScreen";
 import FormField from "../forms/FormField";
 import { useAsyncData } from "../../hooks/useAsyncData";
 import { createClientProposal, listClientProposals, listProposalEvents, sendClientProposal, type ClientProposal, type ClientProposalInput } from "../../services/clientProposals";
 
-const EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const inputClass = "input";
 
 export default function ClientProposalsPanel() {
