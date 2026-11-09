@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#102B50"/><path d="M18 46V18h26v7H27v7h14v7H27v7z" fill="#E6A51A"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Fresh Culture Enterprises">
+  <rect width="64" height="64" rx="14" fill="#ffffff"/>
+  <path d="M9 48V15h27v8H18v6h15v8H18v11z" fill="#102B50"/>
+  <path d="M55 22c-3-5-8-8-15-8-11 0-18 8-18 19s7 19 18 19c7 0 12-3 15-8l-7-5c-2 3-4 5-8 5-6 0-9-5-9-11s3-11 9-11c4 0 6 2 8 5z" fill="#168A2E"/>
+</svg>
