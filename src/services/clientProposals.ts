@@ -1,0 +1,81 @@
+import { supabase } from "../lib/supabase";
+
+export interface ClientProposal {
+  id: string;
+  client_name: string;
+  client_email: string;
+  title: string;
+  introduction: string;
+  scope: string;
+  amount: number | null;
+  currency: "NGN" | "USD" | "GBP" | "EUR";
+  additional_notes: string | null;
+  document_path: string;
+  status: "draft" | "sent" | "failed";
+  resend_count: number;
+  last_sent_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+export interface ProposalEvent {
+  id: string;
+  event_type: "sent" | "failed";
+  recipient_email: string;
+  provider_message_id: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+export interface ClientProposalInput {
+  client_name: string;
+  client_email: string;
+  title: string;
+  introduction: string;
+  scope: string;
+  amount: number | null;
+  currency: ClientProposal["currency"];
+  additional_notes: string | null;
+}
+const COLUMNS = "id, client_name, client_email, title, introduction, scope, amount, currency, additional_notes, document_path, status, resend_count, last_sent_at, last_error, created_at";
+
+export async function listClientProposals(): Promise<ClientProposal[]> {
+  const { data, error } = await supabase.from("client_proposals").select(COLUMNS).order("created_at", { ascending: false });
+  if (error) throw new Error("We could not load client proposals.");
+  return (data ?? []) as ClientProposal[];
+}
+export async function listProposalEvents(proposalId: string): Promise<ProposalEvent[]> {
+  const { data, error } = await supabase.from("client_proposal_events")
+    .select("id, event_type, recipient_email, provider_message_id, error_message, created_at")
+    .eq("proposal_id", proposalId).order("created_at", { ascending: false }).limit(20);
+  if (error) throw new Error("We could not load the proposal email history.");
+  return (data ?? []) as ProposalEvent[];
+}
+export async function createClientProposal(input: ClientProposalInput, pdf: File): Promise<void> {
+  if (pdf.type !== "application/pdf" || pdf.size > 10 * 1024 * 1024) {
+    throw new Error("Attach a PDF file no larger than 10 MB.");
+  }
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Please sign in again before saving a proposal.");
+  const path = `${auth.user.id}/${crypto.randomUUID()}.pdf`;
+  const { error: uploadError } = await supabase.storage.from("client-proposals").upload(path, pdf, {
+    contentType: "application/pdf", upsert: false,
+  });
+  if (uploadError) throw new Error("The PDF could not be uploaded. Check the file and try again.");
+  const { error } = await supabase.from("client_proposals").insert({
+    ...input, document_path: path, created_by: auth.user.id,
+  });
+  if (error) {
+    await supabase.storage.from("client-proposals").remove([path]);
+    throw new Error("The proposal could not be saved.");
+  }
+}
+export async function sendClientProposal(proposalId: string): Promise<void> {
+  const { data, error } = await supabase.functions.invoke("send-client-proposal", {
+    body: { proposalId },
+  });
+  if (error) {
+    const context = (error as { context?: { json?: () => Promise<{ error?: string }> } }).context;
+    const payload = await context?.json?.().catch(() => null);
+    throw new Error(payload?.error || "The proposal email could not be sent. Please try again.");
+  }
+  if (data?.error) throw new Error(data.error);
+}
