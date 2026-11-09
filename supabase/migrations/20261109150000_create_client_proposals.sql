@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS public.client_proposals (
   client_name text NOT NULL CHECK (char_length(btrim(client_name)) BETWEEN 2 AND 160),
   client_email text NOT NULL CHECK (
     char_length(btrim(client_email)) BETWEEN 5 AND 254
-    AND client_email ~* '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$'
+    AND client_email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
   ),
   title text NOT NULL CHECK (char_length(btrim(title)) BETWEEN 3 AND 180),
   introduction text NOT NULL CHECK (char_length(btrim(introduction)) BETWEEN 10 AND 3000),
