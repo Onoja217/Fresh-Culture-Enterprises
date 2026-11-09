@@ -89,7 +89,8 @@ Deno.serve(async (req: Request) => {
   const subject = `Proposal: ${proposal.title}`;
   const html = `<!doctype html><html><body style="margin:0;background:#f5f6f8;font-family:Arial,sans-serif;color:#202938">
     <div style="max-width:640px;margin:32px auto;background:#fff;border-radius:12px;overflow:hidden">
-      <div style="background:#142b45;padding:28px 32px;color:#fff"><div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#d6b46a">Fresh Culture Enterprises</div><h1 style="margin:12px 0 0;font-size:24px">Your proposal is ready</h1></div>
+      <div style="padding:22px 32px;background:#fff;text-align:center"><img src="https://freshcultureenterprises.com.ng/WhatsApp%20Image%202026-11-08%20at%206.49.54%20AM.jpeg?v=20261109-brand" alt="Fresh Culture Enterprises — Building Today for a Better Tomorrow" width="260" style="display:block;width:100%;max-width:260px;height:auto;margin:0 auto;border:0" /></div>
+      <div style="background:#142b45;padding:24px 32px;color:#fff"><h1 style="margin:0;font-size:24px">Your proposal is ready</h1></div>
       <div style="padding:32px"><p>Hello ${escapeHtml(proposal.client_name)},</p>
       <h2 style="font-size:20px">${escapeHtml(proposal.title)}</h2>
       <p style="line-height:1.7;white-space:pre-wrap">${escapeHtml(proposal.introduction)}</p>

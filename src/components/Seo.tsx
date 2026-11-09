@@ -1,8 +1,8 @@
 import { Helmet } from "react-helmet-async";
 import { COMPANY_NAME, SITE_URL } from "../data/site";
 
-const DEFAULT_SHARE_IMAGE =
-  "https://images.pexels.com/photos/13094084/pexels-photo-13094084.jpeg?auto=compress&cs=tinysrgb&w=1200&h=630&fit=crop";
+const BRAND_LOGO =
+  "https://freshcultureenterprises.com.ng/WhatsApp%20Image%202026-11-08%20at%206.49.54%20AM.jpeg?v=20261109-brand";
 
 interface SeoProps {
   title: string;
@@ -15,7 +15,7 @@ interface SeoProps {
 
 export default function Seo({ title, description, path, image, noIndex = false, structuredData }: SeoProps) {
   const canonical = `${SITE_URL}${path}`;
-  const imageUrl = image ?? DEFAULT_SHARE_IMAGE;
+  const imageUrl = image ?? BRAND_LOGO;
 
   return (
     <Helmet>
@@ -29,6 +29,7 @@ export default function Seo({ title, description, path, image, noIndex = false, 
       <meta property="og:description" content={description} />
       <meta property="og:url" content={canonical} />
       <meta property="og:image" content={imageUrl} />
+      <meta property="og:image:alt" content={`${COMPANY_NAME} brand logo`} />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={description} />
