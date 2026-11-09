@@ -118,12 +118,12 @@ function ProposalForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       {error && <div role="alert" className="mb-5 rounded-md bg-error-50 px-4 py-3 text-sm font-medium text-error-700">{error}</div>}
       <form onSubmit={submit} noValidate className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField id="proposal-client-name" label="Client name (optional)"><input id="proposal-client-name" className={inputClass} value={values.client_name} onChange={(e) => update("client_name", e.target.value)} required /></FormField>
-          <FormField id="proposal-client-email" label="Client email (optional)"><input id="proposal-client-email" type="email" className={inputClass} value={values.client_email} onChange={(e) => update("client_email", e.target.value)} required /></FormField>
+          <FormField id="proposal-client-name" label="Client name (optional)"><input id="proposal-client-name" className={inputClass} value={values.client_name} onChange={(e) => update("client_name", e.target.value)} /></FormField>
+          <FormField id="proposal-client-email" label="Client email (optional)"><input id="proposal-client-email" type="email" className={inputClass} value={values.client_email} onChange={(e) => update("client_email", e.target.value)} /></FormField>
         </div>
-        <FormField id="proposal-title" label="Proposal title (optional)"><input id="proposal-title" className={inputClass} value={values.title} onChange={(e) => update("title", e.target.value)} required /></FormField>
-        <FormField id="proposal-intro" label="Email introduction (optional)" hint="This appears in the email body."><textarea id="proposal-intro" rows={3} className={inputClass} value={values.introduction} onChange={(e) => update("introduction", e.target.value)} required /></FormField>
-        <FormField id="proposal-scope" label="Scope summary (optional)" hint="A readable summary included in the email."><textarea id="proposal-scope" rows={4} className={inputClass} value={values.scope} onChange={(e) => update("scope", e.target.value)} required /></FormField>
+        <FormField id="proposal-title" label="Proposal title (optional)"><input id="proposal-title" className={inputClass} value={values.title} onChange={(e) => update("title", e.target.value)} /></FormField>
+        <FormField id="proposal-intro" label="Email introduction (optional)" hint="This appears in the email body."><textarea id="proposal-intro" rows={3} className={inputClass} value={values.introduction} onChange={(e) => update("introduction", e.target.value)} /></FormField>
+        <FormField id="proposal-scope" label="Scope summary (optional)" hint="A readable summary included in the email."><textarea id="proposal-scope" rows={4} className={inputClass} value={values.scope} onChange={(e) => update("scope", e.target.value)} /></FormField>
         <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
           <FormField id="proposal-amount" label="Proposed amount (optional)"><input id="proposal-amount" type="number" min="0" step="0.01" className={inputClass} value={values.amount} onChange={(e) => update("amount", e.target.value)} /></FormField>
           <FormField id="proposal-currency" label="Currency"><select id="proposal-currency" className={inputClass} value={values.currency} onChange={(e) => update("currency", e.target.value)}><option value="NGN">NGN</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="EUR">EUR</option></select></FormField>
