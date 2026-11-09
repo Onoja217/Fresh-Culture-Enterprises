@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { FileText, Loader as Loader2, RefreshCw, Send } from "lucide-react";
+import { FileText, Loader as Loader2, Pencil, RefreshCw, Send } from "lucide-react";
 import LoadingScreen from "../LoadingScreen";
 import FormField from "../forms/FormField";
 import { useAsyncData } from "../../hooks/useAsyncData";
-import { createClientProposal, listClientProposals, listProposalEvents, sendClientProposal, type ClientProposal, type ClientProposalInput } from "../../services/clientProposals";
+import { createClientProposal, updateClientProposal, listClientProposals, listProposalEvents, sendClientProposal, type ClientProposal, type ClientProposalInput } from "../../services/clientProposals";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const inputClass = "input";
@@ -11,6 +11,7 @@ const inputClass = "input";
 export default function ClientProposalsPanel() {
   const { data, loading, error, reload } = useAsyncData(listClientProposals, []);
   const [showForm, setShowForm] = useState(false);
+  const [editingProposal, setEditingProposal] = useState<ClientProposal | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [history, setHistory] = useState<{ proposal: ClientProposal; events: Awaited<ReturnType<typeof listProposalEvents>> } | null>(null);
@@ -54,7 +55,7 @@ export default function ClientProposalsPanel() {
         </div>
         <div className="flex gap-2 self-start sm:self-auto">
           <button type="button" onClick={reload} className="btn-outline-navy px-3 py-2 text-sm" aria-label="Refresh proposals"><RefreshCw className="h-4 w-4" /></button>
-          <button type="button" onClick={() => setShowForm(true)} className="btn-navy">Create proposal</button>
+          <button type="button" onClick={() => { setEditingProposal(null); setShowForm(true); }} className="btn-navy">Create proposal</button>
         </div>
       </div>
       <div className="mb-6 rounded-lg border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-600">
@@ -75,21 +76,21 @@ export default function ClientProposalsPanel() {
                   <td className="px-5 py-4"><p className="font-semibold text-neutral-900">{proposal.client_name || "Client details pending"}</p><p className="mt-1 text-neutral-600">{proposal.client_email || "Email not added"}</p><p className="mt-2 font-medium text-primary-700">{proposal.title || "Untitled proposal"}</p></td>
                   <td className="px-5 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${proposal.status === "sent" ? "bg-secondary-50 text-secondary-700" : proposal.status === "failed" ? "bg-error-50 text-error-700" : "bg-neutral-100 text-neutral-700"}`}>{proposal.status === "sent" ? "Sent" : proposal.status === "failed" ? "Failed" : "Draft"}</span>{proposal.resend_count > 1 && <p className="mt-2 text-xs text-neutral-500">Sent {proposal.resend_count} times</p>}{proposal.last_error && <p className="mt-2 max-w-[220px] text-xs text-error-700">{proposal.last_error}</p>}</td>
                   <td className="whitespace-nowrap px-5 py-4 text-neutral-600">{proposal.last_sent_at ? new Date(proposal.last_sent_at).toLocaleString() : "—"}</td>
-                  <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => send(proposal)} disabled={sendingId === proposal.id} className="inline-flex items-center gap-2 rounded-md bg-primary-700 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-800 disabled:opacity-60">{sendingId === proposal.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : proposal.status === "sent" ? <RefreshCw className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}{sendingId === proposal.id ? "Sending" : proposal.status === "sent" ? "Resend" : "Send"}</button><button type="button" onClick={() => showHistory(proposal)} className="rounded-md px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-50">History</button></div></td>
+                  <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => send(proposal)} disabled={sendingId === proposal.id} className="inline-flex items-center gap-2 rounded-md bg-primary-700 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-800 disabled:opacity-60">{sendingId === proposal.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : proposal.status === "sent" ? <RefreshCw className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}{sendingId === proposal.id ? "Sending" : proposal.status === "sent" ? "Resend" : "Send"}</button><button type="button" onClick={() => showHistory(proposal)} className="rounded-md px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-50">History</button>{proposal.status !== "sent" && <button type="button" onClick={() => { setEditingProposal(proposal); setShowForm(true); }} className="inline-flex items-center gap-1 rounded-md px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-50"><Pencil className="h-3.5 w-3.5" />Edit</button>}</div></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {showForm && <ProposalForm onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); reload(); }} />}
+      {showForm && <ProposalForm proposal={editingProposal} onClose={() => { setShowForm(false); setEditingProposal(null); }} onSaved={() => { setShowForm(false); setEditingProposal(null); reload(); }} />}
       {history && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setHistory(null); }}><section role="dialog" aria-modal="true" aria-labelledby="proposal-history-heading" className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"><div className="flex items-start justify-between gap-4"><div><h2 id="proposal-history-heading" className="text-xl font-semibold text-primary-800">Email history</h2><p className="mt-1 text-sm text-neutral-600">{history.proposal.title} · {history.proposal.client_email}</p></div><button type="button" onClick={() => setHistory(null)} className="rounded-md px-3 py-2 text-sm hover:bg-neutral-100">Close</button></div><ul className="mt-5 divide-y divide-neutral-100">{history.events.length === 0 && <li className="py-4 text-sm text-neutral-600">No email attempts recorded.</li>}{history.events.map((event) => <li key={event.id} className="py-4"><div className="flex items-center justify-between gap-3"><span className={`font-semibold ${event.event_type === "sent" ? "text-secondary-700" : "text-error-700"}`}>{event.event_type === "sent" ? "Email accepted by provider" : "Send failed"}</span><time className="text-xs text-neutral-500">{new Date(event.created_at).toLocaleString()}</time></div>{event.error_message && <p className="mt-1 text-sm text-error-700">{event.error_message}</p>}{event.provider_message_id && <p className="mt-1 break-all text-xs text-neutral-500">Provider ID: {event.provider_message_id}</p>}</li>)}</ul></section></div>}
     </section>
   );
 }
 
-function ProposalForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [values, setValues] = useState({ client_name: "", client_email: "", title: "", introduction: "", scope: "", amount: "", currency: "NGN" as ClientProposalInput["currency"], additional_notes: "" });
+function ProposalForm({ proposal, onClose, onSaved }: { proposal: ClientProposal | null; onClose: () => void; onSaved: () => void }) {
+  const [values, setValues] = useState({ client_name: proposal?.client_name ?? "", client_email: proposal?.client_email ?? "", title: proposal?.title ?? "", introduction: proposal?.introduction ?? "", scope: proposal?.scope ?? "", amount: proposal?.amount?.toString() ?? "", currency: (proposal?.currency ?? "NGN") as ClientProposalInput["currency"], additional_notes: proposal?.additional_notes ?? "" });
   const [pdf, setPdf] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -103,18 +104,20 @@ function ProposalForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     if (pdf && (pdf.type !== "application/pdf" || pdf.size > 10 * 1024 * 1024)) { setError("The attachment must be a PDF no larger than 10 MB."); return; }
     setSaving(true); setError(null);
     try {
-      await createClientProposal({
+      const input: ClientProposalInput = {
         client_name: values.client_name.trim() || null, client_email: values.client_email.trim() || null,
         title: values.title.trim() || null, introduction: values.introduction.trim() || null, scope: values.scope.trim() || null,
         amount, currency: values.currency, additional_notes: values.additional_notes.trim() || null,
-      }, pdf ?? undefined);
+      };
+      if (proposal) await updateClientProposal(proposal.id, input, pdf ?? undefined);
+      else await createClientProposal(input, pdf ?? undefined);
       onSaved();
     } catch (err) { setError(err instanceof Error ? err.message : "The proposal could not be saved."); }
     finally { setSaving(false); }
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-5"><section role="dialog" aria-modal="true" aria-labelledby="create-proposal-heading" className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-7">
-      <div className="mb-6"><h2 id="create-proposal-heading" className="text-2xl font-semibold text-primary-800">Create client proposal</h2><p className="mt-1 text-sm text-neutral-600">Save a draft now and complete the client details, email content, and PDF later before sending.</p></div>
+      <div className="mb-6"><h2 id="create-proposal-heading" className="text-2xl font-semibold text-primary-800">{proposal ? "Edit client proposal" : "Create client proposal"}</h2><p className="mt-1 text-sm text-neutral-600">Save partial drafts and return to complete the client details, email content, and PDF before sending.</p></div>
       {error && <div role="alert" className="mb-5 rounded-md bg-error-50 px-4 py-3 text-sm font-medium text-error-700">{error}</div>}
       <form onSubmit={submit} noValidate className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -129,8 +132,8 @@ function ProposalForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           <FormField id="proposal-currency" label="Currency"><select id="proposal-currency" className={inputClass} value={values.currency} onChange={(e) => update("currency", e.target.value)}><option value="NGN">NGN</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="EUR">EUR</option></select></FormField>
         </div>
         <FormField id="proposal-notes" label="Additional notes (optional)"><textarea id="proposal-notes" rows={2} className={inputClass} value={values.additional_notes} onChange={(e) => update("additional_notes", e.target.value)} /></FormField>
-        <FormField id="proposal-pdf" label="Proposal PDF (optional)" hint="Optional while saving a draft. PDF only, maximum 10 MB; required before sending."><input id="proposal-pdf" type="file" accept="application/pdf,.pdf" className="block w-full rounded-md border border-neutral-300 p-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-2" onChange={(e) => setPdf(e.target.files?.[0] ?? null)} />{pdf && <span className="mt-1 block text-xs text-neutral-500">{pdf.name} · {(pdf.size / 1024 / 1024).toFixed(2)} MB</span>}</FormField>
-        <div className="flex flex-col-reverse gap-3 border-t border-neutral-100 pt-5 sm:flex-row sm:justify-end"><button type="button" onClick={onClose} className="btn-outline-navy">Cancel</button><button type="submit" disabled={saving} className="btn-navy">{saving && <Loader2 className="h-4 w-4 animate-spin" />} {saving ? "Saving proposal..." : "Save proposal"}</button></div>
+        <FormField id="proposal-pdf" label="Proposal PDF (optional)" hint={proposal?.document_path ? "A PDF is already attached. Choose another PDF to replace it." : "Optional while saving a draft. PDF only, maximum 10 MB; required before sending."}><input id="proposal-pdf" type="file" accept="application/pdf,.pdf" className="block w-full rounded-md border border-neutral-300 p-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-2" onChange={(e) => setPdf(e.target.files?.[0] ?? null)} />{pdf && <span className="mt-1 block text-xs text-neutral-500">{pdf.name} · {(pdf.size / 1024 / 1024).toFixed(2)} MB</span>}{!pdf && proposal?.document_path && <span className="mt-1 block text-xs text-neutral-500">Existing PDF attached</span>}</FormField>
+        <div className="flex flex-col-reverse gap-3 border-t border-neutral-100 pt-5 sm:flex-row sm:justify-end"><button type="button" onClick={onClose} className="btn-outline-navy">Cancel</button><button type="submit" disabled={saving} className="btn-navy">{saving && <Loader2 className="h-4 w-4 animate-spin" />} {saving ? "Saving proposal..." : proposal ? "Save changes" : "Save proposal"}</button></div>
       </form>
     </section></div>
   );
