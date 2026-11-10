@@ -7,7 +7,7 @@ This Worker receives mail for proposal-specific addresses on `freshcultureenterp
 The production Worker already has these bindings configured:
 
 - `SUPABASE_FUNCTION_URL`: `https://emtbvynxqlfqsmwhvbab.supabase.co/functions/v1/receive-client-proposal-reply`
-- `INBOUND_EMAIL_WORKER_SECRET`: a protected Worker secret shared with the Supabase Edge Function
+- `INBOUND_EMAIL_WORKER_SECRET`: a protected Worker secret; it must exactly match the secret configured for the Supabase Edge Function. The value is intentionally not displayed or stored in the repository.
 - `GMAIL_FORWARD_TO`: `freshcultureenterprises@gmail.com`
 
 The Gmail destination has been verified in Cloudflare Email Routing.
@@ -30,7 +30,7 @@ Each proposal email uses a unique reply-to address:
 
 `proposal-{proposal UUID}@freshcultureenterprises.com.ng`
 
-The Cloudflare Email Worker forwards every inbound message to Gmail. For proposal aliases, it also sends parsed message content and attachment metadata to the Supabase Edge Function. Attachments are forwarded intact to Gmail; the dashboard stores attachment names, MIME types, and sizes, not attachment binaries.
+The Cloudflare Email Worker forwards every inbound message to Gmail. For proposal aliases, it also sends parsed message content and attachment metadata to the Supabase Edge Function. Attachments are forwarded intact to Gmail; the dashboard stores attachment names, MIME types, and sizes, not attachment binaries. Only proposals sent or resent after this feature is active will contain the new Reply-To address; previously sent emails cannot be retroactively changed.
 
 ## Health check
 
