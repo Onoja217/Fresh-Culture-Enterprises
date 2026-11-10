@@ -3,7 +3,7 @@ import { FileText, Loader as Loader2, Pencil, RefreshCw, Send, Trash2 } from "lu
 import LoadingScreen from "../LoadingScreen";
 import FormField from "../forms/FormField";
 import { useAsyncData } from "../../hooks/useAsyncData";
-import { createClientProposal, updateClientProposal, listClientProposals, listProposalEvents, sendClientProposal, deleteClientProposal, type ClientProposal, type ClientProposalInput } from "../../services/clientProposals";
+import { createClientProposal, updateClientProposal, listClientProposals, listProposalEvents, listProposalReplies, sendClientProposal, deleteClientProposal, type ClientProposal, type ClientProposalInput } from "../../services/clientProposals";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const inputClass = "input";
@@ -15,7 +15,7 @@ export default function ClientProposalsPanel() {
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [history, setHistory] = useState<{ proposal: ClientProposal; events: Awaited<ReturnType<typeof listProposalEvents>> } | null>(null);
+  const [history, setHistory] = useState<{ proposal: ClientProposal; events: Awaited<ReturnType<typeof listProposalEvents>>; replies: Awaited<ReturnType<typeof listProposalReplies>> } | null>(null);
   const proposals = data ?? [];
 
   const send = async (proposal: ClientProposal) => {
@@ -60,7 +60,8 @@ export default function ClientProposalsPanel() {
   const showHistory = async (proposal: ClientProposal) => {
     setActionError(null);
     try {
-      setHistory({ proposal, events: await listProposalEvents(proposal.id) });
+      const [events, replies] = await Promise.all([listProposalEvents(proposal.id), listProposalReplies(proposal.id)]);
+      setHistory({ proposal, events, replies });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Could not load email history.");
     }
@@ -104,7 +105,20 @@ export default function ClientProposalsPanel() {
         </div>
       )}
       {showForm && <ProposalForm proposal={editingProposal} onClose={() => { setShowForm(false); setEditingProposal(null); }} onSaved={() => { setShowForm(false); setEditingProposal(null); reload(); }} />}
-      {history && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setHistory(null); }}><section role="dialog" aria-modal="true" aria-labelledby="proposal-history-heading" className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"><div className="flex items-start justify-between gap-4"><div><h2 id="proposal-history-heading" className="text-xl font-semibold text-primary-800">Email history</h2><p className="mt-1 text-sm text-neutral-600">{history.proposal.title} · {history.proposal.client_email}</p></div><button type="button" onClick={() => setHistory(null)} className="rounded-md px-3 py-2 text-sm hover:bg-neutral-100">Close</button></div><ul className="mt-5 divide-y divide-neutral-100">{history.events.length === 0 && <li className="py-4 text-sm text-neutral-600">No email attempts recorded.</li>}{history.events.map((event) => <li key={event.id} className="py-4"><div className="flex items-center justify-between gap-3"><span className={`font-semibold ${event.event_type === "sent" ? "text-secondary-700" : "text-error-700"}`}>{event.event_type === "sent" ? "Email accepted by provider" : "Send failed"}</span><time className="text-xs text-neutral-500">{new Date(event.created_at).toLocaleString()}</time></div>{event.error_message && <p className="mt-1 text-sm text-error-700">{event.error_message}</p>}{event.provider_message_id && <p className="mt-1 break-all text-xs text-neutral-500">Provider ID: {event.provider_message_id}</p>}</li>)}</ul></section></div>}
+      {history && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setHistory(null); }}><section role="dialog" aria-modal="true" aria-labelledby="proposal-history-heading" className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"><div className="flex items-start justify-between gap-4"><div><h2 id="proposal-history-heading" className="text-xl font-semibold text-primary-800">Email history</h2><p className="mt-1 text-sm text-neutral-600">{history.proposal.title} · {history.proposal.client_email}</p></div><button type="button" onClick={() => setHistory(null)} className="rounded-md px-3 py-2 text-sm hover:bg-neutral-100">Close</button></div><ul className="mt-5 divide-y divide-neutral-100">{history.events.length === 0 && <li className="py-4 text-sm text-neutral-600">No email attempts recorded.</li>}{history.events.map((event) => <li key={event.id} className="py-4"><div className="flex items-center justify-between gap-3"><span className={`font-semibold ${event.event_type === "sent" ? "text-secondary-700" : event.event_type === "received" ? "text-primary-700" : "text-error-700"}`}>{event.event_type === "sent" ? "Proposal sent" : event.event_type === "received" ? "Client reply received" : "Send failed"}</span><time className="text-xs text-neutral-500">{new Date(event.created_at).toLocaleString()}</time></div>{event.error_message && <p className="mt-1 text-sm text-error-700">{event.error_message}</p>}{event.provider_message_id && <p className="mt-1 break-all text-xs text-neutral-500">Provider ID: {event.provider_message_id}</p>}</li>)}</ul>
+        <div className="mt-6 border-t border-neutral-200 pt-5">
+          <h3 className="text-lg font-semibold text-primary-800">Client replies</h3>
+          {history.replies.length === 0 && <p className="mt-3 text-sm text-neutral-600">No replies have been received for this proposal yet.</p>}
+          <ul className="mt-3 divide-y divide-neutral-100">
+            {history.replies.map((reply) => <li key={reply.id} className="py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-neutral-900">{reply.from_email}</p><time className="text-xs text-neutral-500">{new Date(reply.received_at).toLocaleString()}</time></div>
+              <p className="mt-1 text-sm font-medium text-primary-700">{reply.subject || "No subject"}</p>
+              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-neutral-700">{reply.text_body || "No plain-text message body was provided. The original HTML message is retained securely."}</p>
+              {reply.attachments.length > 0 && <div className="mt-3 rounded-md bg-neutral-50 p-3"><p className="text-xs font-semibold text-neutral-700">Attachments</p><ul className="mt-1 space-y-1">{reply.attachments.map((attachment, index) => <li key={attachment.id || index} className="text-xs text-neutral-600">{attachment.filename}{attachment.size ? ` · ${(attachment.size / 1024).toFixed(0)} KB` : ""}</li>)}</ul></div>}
+            </li>)}
+          </ul>
+        </div>
+        </section></div>}
     </section>
   );
 }

@@ -86,6 +86,17 @@ Deno.serve(async (req: Request) => {
   }
   const attachment = btoa(binary);
   const amount = formatAmount(proposal.amount === null ? null : Number(proposal.amount), proposal.currency);
+  // A unique address on the existing domain lets the Cloudflare Email Worker
+  // link each incoming reply to this proposal without adding another Resend domain.
+  const replyTo = `proposal-${proposal.id}@freshcultureenterprises.com.ng`;
+  const { error: replyAddressError } = await adminClient
+    .from("client_proposals")
+    .update({ reply_to_email: replyTo })
+    .eq("id", proposalId);
+  if (replyAddressError) {
+    console.error("Could not persist proposal reply address.");
+    return json({ error: "The proposal reply address could not be configured." }, 500);
+  }
   const subject = `Proposal: ${proposal.title}`;
   const html = `<!doctype html><html><body style="margin:0;background:#f5f6f8;font-family:Arial,sans-serif;color:#202938">
     <div style="max-width:640px;margin:32px auto;background:#fff;border-radius:12px;overflow:hidden">
@@ -107,6 +118,7 @@ Deno.serve(async (req: Request) => {
     body: JSON.stringify({
       from: "Fresh Culture Enterprises <info@freshcultureenterprises.com.ng>",
       to: [proposal.client_email],
+      reply_to: replyTo,
       subject,
       html,
       attachments: [{ filename: `Fresh-Culture-Proposal-${proposal.id.slice(0, 8)}.pdf`, content: attachment }],

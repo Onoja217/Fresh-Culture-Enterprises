@@ -15,15 +15,25 @@ export interface ClientProposal {
   resend_count: number;
   last_sent_at: string | null;
   last_error: string | null;
+  reply_to_email?: string | null;
   created_at: string;
 }
 export interface ProposalEvent {
   id: string;
-  event_type: "sent" | "failed";
+  event_type: "sent" | "failed" | "received";
   recipient_email: string;
   provider_message_id: string | null;
   error_message: string | null;
   created_at: string;
+}
+export interface ProposalReply {
+  id: string;
+  from_email: string;
+  to_email: string;
+  subject: string | null;
+  text_body: string | null;
+  attachments: Array<{ id: string | null; filename: string; content_type: string | null; size: number | null }>;
+  received_at: string;
 }
 export interface ClientProposalInput {
   client_name: string | null;
@@ -35,7 +45,7 @@ export interface ClientProposalInput {
   currency: ClientProposal["currency"];
   additional_notes: string | null;
 }
-const COLUMNS = "id, client_name, client_email, title, introduction, scope, amount, currency, additional_notes, document_path, status, resend_count, last_sent_at, last_error, created_at";
+const COLUMNS = "id, client_name, client_email, title, introduction, scope, amount, currency, additional_notes, document_path, status, resend_count, last_sent_at, last_error, reply_to_email, created_at";
 
 export async function listClientProposals(): Promise<ClientProposal[]> {
   const { data, error } = await supabase.from("client_proposals").select(COLUMNS).order("created_at", { ascending: false });
@@ -48,6 +58,13 @@ export async function listProposalEvents(proposalId: string): Promise<ProposalEv
     .eq("proposal_id", proposalId).order("created_at", { ascending: false }).limit(20);
   if (error) throw new Error("We could not load the proposal email history.");
   return (data ?? []) as ProposalEvent[];
+}
+export async function listProposalReplies(proposalId: string): Promise<ProposalReply[]> {
+  const { data, error } = await supabase.from("client_proposal_replies")
+    .select("id, from_email, to_email, subject, text_body, attachments, received_at")
+    .eq("proposal_id", proposalId).order("received_at", { ascending: false }).limit(50);
+  if (error) throw new Error("We could not load client replies.");
+  return (data ?? []) as ProposalReply[];
 }
 export async function createClientProposal(input: ClientProposalInput, pdf?: File): Promise<void> {
   if (pdf && (pdf.type !== "application/pdf" || pdf.size > 10 * 1024 * 1024)) {

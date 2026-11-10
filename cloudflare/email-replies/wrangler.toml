@@ -1,0 +1,11 @@
+name = "fresh-culture-proposal-replies"
+main = "index.ts"
+compatibility_date = "2026-11-10"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+# Preserve the already-configured non-secret bindings during the first code deployment.
+keep_vars = true
+
+# Email Routing rules are intentionally configured only after the Worker has
+# been deployed and verified. Do not add "addresses" here until onboarding and
+# the Supabase shared-secret test have passed.
