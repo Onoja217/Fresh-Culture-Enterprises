@@ -86,10 +86,9 @@ Deno.serve(async (req: Request) => {
   }
   const attachment = btoa(binary);
   const amount = formatAmount(proposal.amount === null ? null : Number(proposal.amount), proposal.currency);
-  // A dedicated alias lets the inbound webhook link replies to this proposal.
-  // Configure the replies.freshcultureenterprises.com.ng domain in Resend before
-  // enabling production reply delivery.
-  const replyTo = `proposal-${proposal.id}@replies.freshcultureenterprises.com.ng`;
+  // A unique address on the existing domain lets the Cloudflare Email Worker
+  // link each incoming reply to this proposal without adding another Resend domain.
+  const replyTo = `proposal-${proposal.id}@freshcultureenterprises.com.ng`;
   const { error: replyAddressError } = await adminClient
     .from("client_proposals")
     .update({ reply_to_email: replyTo })
