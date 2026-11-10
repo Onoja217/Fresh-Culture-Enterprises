@@ -29,6 +29,14 @@ async function stableEmailId(
 const proposalAddress = /^proposal-[0-9a-f-]{36}@freshcultureenterprises\.com\.ng$/i;
 
 export default {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return Response.json({ status: "ok", service: "fresh-culture-proposal-replies" });
+    }
+    return new Response("Not found", { status: 404 });
+  },
+
   async email(message: ForwardableEmailMessage, env: Env): Promise<void> {
     const recipient = mailbox(message.to);
     const sender = mailbox(message.from);
