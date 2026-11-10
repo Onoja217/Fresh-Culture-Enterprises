@@ -17,7 +17,7 @@ The Gmail destination has been verified in Cloudflare Email Routing.
 From this directory:
 
 ```sh
-npm ci
+npm install
 npm run typecheck
 npm run deploy
 ```
