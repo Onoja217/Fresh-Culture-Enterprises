@@ -16,6 +16,8 @@ export interface ClientProposal {
   last_sent_at: string | null;
   last_error: string | null;
   reply_to_email?: string | null;
+  reply_count: number;
+  latest_reply_at: string | null;
   created_at: string;
 }
 export interface ProposalEvent {
@@ -48,9 +50,29 @@ export interface ClientProposalInput {
 const COLUMNS = "id, client_name, client_email, title, introduction, scope, amount, currency, additional_notes, document_path, status, resend_count, last_sent_at, last_error, reply_to_email, created_at";
 
 export async function listClientProposals(): Promise<ClientProposal[]> {
-  const { data, error } = await supabase.from("client_proposals").select(COLUMNS).order("created_at", { ascending: false });
-  if (error) throw new Error("We could not load client proposals.");
-  return (data ?? []) as ClientProposal[];
+  const [{ data: proposals, error: proposalError }, { data: replies, error: replyError }] = await Promise.all([
+    supabase.from("client_proposals").select(COLUMNS).order("created_at", { ascending: false }),
+    supabase.from("client_proposal_replies").select("proposal_id, received_at").order("received_at", { ascending: false }),
+  ]);
+  if (proposalError) throw new Error("We could not load client proposals.");
+  if (replyError) throw new Error("We could not load proposal reply summaries. Check administrator access and refresh the page.");
+
+  const replySummaries = new Map<string, { count: number; latestReplyAt: string | null }>();
+  for (const reply of replies ?? []) {
+    const current = replySummaries.get(reply.proposal_id) ?? { count: 0, latestReplyAt: null };
+    current.count += 1;
+    current.latestReplyAt ??= reply.received_at;
+    replySummaries.set(reply.proposal_id, current);
+  }
+
+  return (proposals ?? []).map((proposal) => {
+    const summary = replySummaries.get(proposal.id);
+    return {
+      ...proposal,
+      reply_count: summary?.count ?? 0,
+      latest_reply_at: summary?.latestReplyAt ?? null,
+    };
+  }) as ClientProposal[];
 }
 export async function listProposalEvents(proposalId: string): Promise<ProposalEvent[]> {
   const { data, error } = await supabase.from("client_proposal_events")
