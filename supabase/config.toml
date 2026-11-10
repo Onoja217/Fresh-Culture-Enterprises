@@ -26,3 +26,7 @@ enable_signup = true
 [storage]
 enabled = true
 file_size_limit = "50MiB"
+
+# Resend verifies this public webhook with its Svix signature instead of a Supabase JWT.
+[functions.receive-client-proposal-reply]
+verify_jwt = false
