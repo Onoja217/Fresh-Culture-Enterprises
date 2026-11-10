@@ -60,7 +60,8 @@ export default function ClientProposalsPanel() {
   const showHistory = async (proposal: ClientProposal) => {
     setActionError(null);
     try {
-      const [events, replies] = await Promise.all([listProposalEvents(proposal.id), listProposalReplies(proposal.id)]);\n      setHistory({ proposal, events, replies });
+      const [events, replies] = await Promise.all([listProposalEvents(proposal.id), listProposalReplies(proposal.id)]);
+      setHistory({ proposal, events, replies });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Could not load email history.");
     }
