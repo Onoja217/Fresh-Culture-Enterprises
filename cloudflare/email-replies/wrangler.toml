@@ -3,7 +3,9 @@ main = "index.ts"
 compatibility_date = "2026-11-10"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
-addresses = ["*@freshcultureenterprises.com.ng"]
-# The catch-all route is applied only after the Gmail destination is verified
-# and this Worker has been deployed successfully.
-# Cloudflare Email Routing catch-all is configured in the zone dashboard/API.
+# Preserve the already-configured non-secret bindings during the first code deployment.
+keep_vars = true
+
+# Email Routing rules are intentionally configured only after the Worker has
+# been deployed and verified. Do not add "addresses" here until onboarding and
+# the Supabase shared-secret test have passed.
