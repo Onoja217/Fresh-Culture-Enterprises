@@ -1,0 +1,8 @@
+name = "fresh-culture-proposal-replies"
+main = "index.ts"
+compatibility_date = "2026-11-10"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+# The catch-all route is applied only after the Gmail destination is verified
+# and this Worker has been deployed successfully.
+# Cloudflare Email Routing catch-all is configured in the zone dashboard/API.
