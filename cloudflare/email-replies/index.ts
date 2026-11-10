@@ -60,12 +60,13 @@ export default {
             email_id: emailId,
             from_email: sender,
             to_email: recipient,
+            message_id: messageId ?? null,
             subject: (parsed.subject ?? subjectHeader).slice(0, 998),
             text_body: textBody.slice(0, 100000),
             html_body: htmlBody.slice(0, 200000),
             attachments,
-            received_at: parsed.date instanceof Date && !Number.isNaN(parsed.date.getTime())
-              ? parsed.date.toISOString()
+            received_at: typeof parsed.date === "string" && !Number.isNaN(Date.parse(parsed.date))
+              ? new Date(parsed.date).toISOString()
               : dateHeader,
           }),
         });
